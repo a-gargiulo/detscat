@@ -19,7 +19,7 @@ typedef enum {
 #define X(name) DS_##name,
     DS_LOG_LEVEL_LIST 
 #undef X
-} DetScatLogLevel;
+} DsLogLevel;
 
 /* Status codes */
 #define DS_STATUS_LIST                                                         \
@@ -40,62 +40,62 @@ typedef enum {
 #define X(name, msg) DS_##name,
     DS_STATUS_LIST
 #undef X
-} DetScatStatus;
+} DsStatus;
 
 
 /* ==========================================================================
  * Structs (opaque)
  * ========================================================================== */
-typedef struct DetScat DetScat;
-typedef struct DetScatError DetScatError;
+typedef struct DsContext DsContext;
+typedef struct DsError DsError;
 
 
 /* ==========================================================================
  * Core
  * ========================================================================== */
 /* Detscat context lifecycle */
-DetScat *detscat_create(const char *cfg_file_path, DetScatError *err);
-void detscat_destroy(DetScat **detscat);
+DsContext *ds_create(const char *cfg_file_path, DsError *err);
+void ds_destroy(DsContext **detscat);
 
 /* Load simulation data */
-bool detscat_load_data(DetScat *detscat, DetScatError *err);
+bool ds_load_data(DsContext *detscat, DsError *err);
 
-bool detscat_setup_camera(DetScat *detscat, DetScatError *err);
+bool ds_setup_camera(DsContext *detscat, DsError *err);
 
-bool detscat_simulation_run(DetScat *detscat, DetScatError *err);
+bool ds_simulation_run(DsContext *detscat, DsError *err);
 
-bool detscat_construct_image(DetScat *detscat, DetScatError *err);
+bool ds_construct_image(DsContext *detscat, DsError *err);
 
 /* Inspect data */
-void detscat_print_cfg(const DetScat *detscat);
-void detscat_print_prt(const DetScat *detscat);
-void detscat_print_ddscat(const DetScat *detscat);
+void ds_print_cfg(const DsContext *detscat);
+void ds_print_prt(const DsContext *detscat);
+void ds_print_ddscat(const DsContext *detscat);
 
 
 /* ==========================================================================
  * System level functions
  * ========================================================================== */
-bool detscat_init(DetScatError *err);
-void detscat_shutdown(void);
+bool ds_init(DsError *err);
+void ds_shutdown(void);
 
 
 /* ==========================================================================
  * Error tracking
  * ========================================================================== */
 /* Lifetime */
-DetScatError *ds_error_create(void);
-void ds_error_destroy(DetScatError **err);
+DsError *ds_error_create(void);
+void ds_error_destroy(DsError **err);
 
 /* Getters */
-DetScatStatus ds_error_status(const DetScatError *err);
-const char *ds_error_message(const DetScatError *err);
+DsStatus ds_error_status(const DsError *err);
+const char *ds_error_message(const DsError *err);
 
 
 /* ==========================================================================
  * Logging
  * ========================================================================== */
-void ds_log(DetScatLogLevel level, const char *fmt, ...);
-void ds_log_error(const DetScatError *err);
+void ds_log(DsLogLevel level, const char *fmt, ...);
+void ds_log_error(const DsError *err);
 
 
 #endif  //  DETSCAT_H

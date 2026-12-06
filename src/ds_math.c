@@ -1,4 +1,4 @@
-#include "detscat_math.h"
+#include "ds_math.h"
 
 #include <assert.h>
 #include <stdbool.h>
@@ -13,7 +13,7 @@
 // =============================================================================
 // VEC3
 // =============================================================================
-double ds_math_v3norm(const Vec3 *v) {
+double ds_math_v3norm(const DsVec3 *v) {
     assert(v);
 
     double scale = 0.0;  // largest absolute value encountered
@@ -37,13 +37,13 @@ double ds_math_v3norm(const Vec3 *v) {
     return scale * sqrt(ssq);
 }
 
-double ds_math_v3dot(const Vec3 *v1, const Vec3 *v2) {
+double ds_math_v3dot(const DsVec3 *v1, const DsVec3 *v2) {
     assert(v1 && v2);
 
     return v1->x * v2->x + v1->y * v2->y + v1->z * v2->z;
 }
 
-void ds_math_v3cross(Vec3 *out, const Vec3 *v1, const Vec3 *v2) {
+void ds_math_v3cross(DsVec3 *out, const DsVec3 *v1, const DsVec3 *v2) {
     assert(out && v1 && v2);
 
     out->x = v1->y * v2->z - v2->y * v1->z;
@@ -51,7 +51,7 @@ void ds_math_v3cross(Vec3 *out, const Vec3 *v1, const Vec3 *v2) {
     out->z = v1->x * v2->y - v1->y * v2->x;
 }
 
-void ds_math_v3add(Vec3 *out, const Vec3 *v1, const Vec3 *v2) {
+void ds_math_v3add(DsVec3 *out, const DsVec3 *v1, const DsVec3 *v2) {
     assert(out && v1 && v2);
 
     out->x = v1->x + v2->x;
@@ -59,7 +59,7 @@ void ds_math_v3add(Vec3 *out, const Vec3 *v1, const Vec3 *v2) {
     out->z = v1->z + v2->z;
 }
 
-void ds_math_v3sub(Vec3 *out, const Vec3 *v1, const Vec3 *v2) {
+void ds_math_v3sub(DsVec3 *out, const DsVec3 *v1, const DsVec3 *v2) {
     assert(out && v1 && v2);
 
     out->x = v1->x - v2->x;
@@ -67,7 +67,7 @@ void ds_math_v3sub(Vec3 *out, const Vec3 *v1, const Vec3 *v2) {
     out->z = v1->z - v2->z;
 }
 
-void ds_math_v3mul_el(Vec3 *out, const Vec3* v1, const Vec3 *v2) {
+void ds_math_v3mul_el(DsVec3 *out, const DsVec3* v1, const DsVec3 *v2) {
     assert(out && v1 && v2);
 
     out->x = v1->x * v2->x;
@@ -75,7 +75,7 @@ void ds_math_v3mul_el(Vec3 *out, const Vec3* v1, const Vec3 *v2) {
     out->z = v1->z * v2->x;
 }
 
-void ds_math_v3div_el(Vec3 *out, const Vec3* v1, const Vec3 *v2) {
+void ds_math_v3div_el(DsVec3 *out, const DsVec3* v1, const DsVec3 *v2) {
     assert(out && v1 && v2);
     assert(fabs(v2->x) > 1e-12 && fabs(v2->y) > 1e-12 && fabs(v2->z) > 1e-12);
 
@@ -84,7 +84,7 @@ void ds_math_v3div_el(Vec3 *out, const Vec3* v1, const Vec3 *v2) {
     out->z = v1->z / v2->z;
 }
 
-void ds_math_v3scale(Vec3 *out, const Vec3 *v, double s) {
+void ds_math_v3scale(DsVec3 *out, const DsVec3 *v, double s) {
     assert(out && v);
 
     out->x = v->x * s;
@@ -92,7 +92,7 @@ void ds_math_v3scale(Vec3 *out, const Vec3 *v, double s) {
     out->z = v->z * s;
 }
 
-void ds_math_v3normalize(Vec3 *out, const Vec3 *v) {
+void ds_math_v3normalize(DsVec3 *out, const DsVec3 *v) {
     assert(out && v);
 
     double len = ds_math_v3norm(v);
@@ -103,16 +103,16 @@ void ds_math_v3normalize(Vec3 *out, const Vec3 *v) {
     out->z = v->z / len;
 }
 
-void ds_math_v3centroid(Vec3 *out, const void *varr, size_t n, size_t stride,
+void ds_math_v3centroid(DsVec3 *out, const void *varr, size_t n, size_t stride,
                         size_t pos_offset) {
     assert(out && varr);
     assert(n > 0);
 
-    *out = (Vec3){0};
+    *out = (DsVec3){0};
 
     const unsigned char *ptr = (const unsigned char*)varr;
     for (size_t i = 0; i < n; ++i) {
-        const Vec3 *pos = (const Vec3 *)(ptr + pos_offset);
+        const DsVec3 *pos = (const DsVec3 *)(ptr + pos_offset);
         out->x += pos->x;
         out->y += pos->y;
         out->z += pos->z;
@@ -125,41 +125,41 @@ void ds_math_v3centroid(Vec3 *out, const void *varr, size_t n, size_t stride,
     out->z *= inv_n;
 }
 
-void ds_math_v3perp_ref(Vec3 *out, const Vec3 *dir) {
+void ds_math_v3perp_ref(DsVec3 *out, const DsVec3 *dir) {
     assert(out && dir);
 
-    Vec3 n;
+    DsVec3 n;
     ds_math_v3normalize(&n, dir);
 
-    Vec3 ref; 
+    DsVec3 ref; 
     if (fabs(n.x) <= fabs(n.y) && fabs(n.x) <= fabs(n.z)) {
-        ref = (Vec3){1.0, 0, 0};
+        ref = (DsVec3){1.0, 0, 0};
     } else if (fabs(n.y) <= fabs(n.z)) {
-        ref = (Vec3){0, 1.0, 0};
+        ref = (DsVec3){0, 1.0, 0};
     } else {
-        ref = (Vec3){0, 0, 1.0};
+        ref = (DsVec3){0, 0, 1.0};
     }
 
-    Vec3 proj;
+    DsVec3 proj;
     ds_math_v3scale(&proj, &n, ds_math_v3dot(&ref, &n));
     ds_math_v3sub(&ref, &ref, &proj);
 
     ds_math_v3normalize(out, &ref);
 }
 
-void ds_math_v3basis_from_dir(Vec3 *out_x, Vec3 *out_y, Vec3 *out_z,
-                              const Vec3 *dir, const Vec3 *ref_vec,
-                              Axis primary_axis) {
+void ds_math_v3basis_from_dir(DsVec3 *out_x, DsVec3 *out_y, DsVec3 *out_z,
+                              const DsVec3 *dir, const DsVec3 *ref_vec,
+                              DsAxis primary_axis) {
     assert(dir && out_x && out_y && out_z);
 
-    Vec3 primary;
+    DsVec3 primary;
     ds_math_v3normalize(&primary, dir);
 
-    Vec3 secondary;
+    DsVec3 secondary;
     if (ref_vec) {
         secondary = *ref_vec;
 
-        Vec3 proj;
+        DsVec3 proj;
         double dot = ds_math_v3dot(&secondary, &primary);
         ds_math_v3scale(&proj, &primary, dot);
         ds_math_v3sub(&secondary, &secondary, &proj);
@@ -174,31 +174,31 @@ void ds_math_v3basis_from_dir(Vec3 *out_x, Vec3 *out_y, Vec3 *out_z,
         ds_math_v3perp_ref(&secondary, &primary);
     }
 
-    Vec3 tertiary;
+    DsVec3 tertiary;
     ds_math_v3cross(&tertiary, &primary, &secondary);
     assert(ds_math_v3norm(&tertiary) > 1e-12);
     ds_math_v3normalize(&tertiary, &tertiary);
 
     switch(primary_axis) {
-        case AXIS_X:
+        case DS_AXIS_X:
             *out_x = primary;
             *out_y = secondary;
             *out_z = tertiary;
             break;
 
-        case AXIS_Y:
+        case DS_AXIS_Y:
             *out_x = tertiary;
             *out_y = primary;
             *out_z = secondary;
             break;
 
-        case AXIS_Z:
+        case DS_AXIS_Z:
             *out_x = secondary;
             *out_y = tertiary;
             *out_z = primary;
             break;
 
-        case AXIS_CAMERA:
+        case DS_AXIS_CAMERA:
             *out_x = tertiary;
             ds_math_v3scale(out_x, out_x, -1.0);
             *out_y = secondary;
@@ -332,7 +332,7 @@ void ds_math_cv3add(ComplexVec3 *out, const ComplexVec3 *c1,
     out->z = ds_math_cadd(c1->z, c2->z);
 }
 
-void detscat_math_cplx_vec3_conj(ComplexVec3 *conj, const ComplexVec3 *c) {
+void ds_math_cplx_vec3_conj(ComplexVec3 *conj, const ComplexVec3 *c) {
     assert(conj && c);
 
     conj->x.re = c->x.re;
@@ -343,7 +343,7 @@ void detscat_math_cplx_vec3_conj(ComplexVec3 *conj, const ComplexVec3 *c) {
     conj->z.im = -c->z.im;
 }
 
-void detscat_math_cplx_vec3_normalize(ComplexVec3 *e, const ComplexVec3 *c,
+void ds_math_cplx_vec3_normalize(ComplexVec3 *e, const ComplexVec3 *c,
                                       double abs) {
     assert(e && c);
     assert(abs != 0.0);
@@ -358,7 +358,7 @@ void detscat_math_cplx_vec3_normalize(ComplexVec3 *e, const ComplexVec3 *c,
 
 
 
-void detscat_math_cplx_vec3_add_real(ComplexVec3 *vsum, const ComplexVec3 *v1, const Vec3 *v2) {
+void ds_math_cplx_vec3_add_real(ComplexVec3 *vsum, const ComplexVec3 *v1, const DsVec3 *v2) {
     assert(vsum && v1 && v2);
 
     vsum->x = (Complex){v1->x.re + v2->x, v1->x.im};
@@ -366,7 +366,7 @@ void detscat_math_cplx_vec3_add_real(ComplexVec3 *vsum, const ComplexVec3 *v1, c
     vsum->z = (Complex){v1->z.re + v2->z, v1->z.im};
 }
 
-double detscat_math_cplx_vec2_abs(const ComplexVec2 *c) {
+double ds_math_cplx_vec2_abs(const ComplexVec2 *c) {
     assert(c);
 
     double scale = 0.0;  // largest absolute value encountered
@@ -391,7 +391,7 @@ double detscat_math_cplx_vec2_abs(const ComplexVec2 *c) {
 }
 
 
-void detscat_math_cplx_vec2_normalize(ComplexVec2 *e, const ComplexVec2 *c, double abs) {
+void ds_math_cplx_vec2_normalize(ComplexVec2 *e, const ComplexVec2 *c, double abs) {
     assert(e && c);
     assert(abs != 0.0);
 
@@ -402,33 +402,33 @@ void detscat_math_cplx_vec2_normalize(ComplexVec2 *e, const ComplexVec2 *c, doub
 }
 
 
-void detscat_math_cplx_vec2_scale(ComplexVec2 *out, const ComplexVec2 *v, Complex c) {
+void ds_math_cplx_vec2_scale(ComplexVec2 *out, const ComplexVec2 *v, Complex c) {
     assert(out && v);
 
-    out->x = detscat_math_cplx_mult(c, v->x);
-    out->y = detscat_math_cplx_mult(c, v->y);
+    out->x = ds_math_cmul(c, v->x);
+    out->y = ds_math_cmul(c, v->y);
 }
 
 
-void detscat_math_cplx_vec2_add(ComplexVec2 *vsum, const ComplexVec2 *v1, const ComplexVec2 *v2) {
+void ds_math_cplx_vec2_add(ComplexVec2 *vsum, const ComplexVec2 *v1, const ComplexVec2 *v2) {
     assert(vsum && v1 && v2);
 
-    vsum->x = detscat_math_cplx_add(v1->x, v2->x);
-    vsum->y = detscat_math_cplx_add(v1->y, v2->y);
+    vsum->x = ds_math_cadd(v1->x, v2->x);
+    vsum->y = ds_math_cadd(v1->y, v2->y);
 }
 
 
 
-void detscat_math_cplx_mat2_cplx_vec2_mult(ComplexVec2 *vout, const ComplexMat2 *m, const ComplexVec2 *v) {
+void ds_math_cplx_mat2_cplx_vec2_mult(ComplexVec2 *vout, const ComplexMat2 *m, const ComplexVec2 *v) {
     assert(vout && m && v);
 
     Complex t1, t2;
 
-    t1 = detscat_math_cplx_add(detscat_math_cplx_mult(m->f11, v->x), 
-                               detscat_math_cplx_mult(m->f12, v->y));
+    t1 = ds_math_cadd(ds_math_cmul(m->f11, v->x), 
+                               ds_math_cmul(m->f12, v->y));
 
-    t2 = detscat_math_cplx_add(detscat_math_cplx_mult(m->f21, v->x), 
-                               detscat_math_cplx_mult(m->f22, v->y));
+    t2 = ds_math_cadd(ds_math_cmul(m->f21, v->x), 
+                               ds_math_cmul(m->f22, v->y));
 
     *vout = (ComplexVec2){t1, t2};
 }
@@ -444,45 +444,43 @@ void detscat_math_cplx_mat2_cplx_vec2_mult(ComplexVec2 *vout, const ComplexMat2 
 
 
 
-void detscat_math_vec3_orientation_to_angles(const Vec3 *v1, const Vec3 *v2,
+void ds_math_vec3_orientation_to_angles(const DsVec3 *v1, const DsVec3 *v2,
                                              double *theta, double *beta,
                                              double *phi) {
     assert(v1 && v2 && theta && beta && phi);
     
-    Vec3 x_ref = {1, 0, 0};
+    DsVec3 x_ref = {1, 0, 0};
 
-    *theta = acos(v1->x) * 180.0 / M_PI;
-    *phi = atan2(v1->z, v1->y) * 180.0 / M_PI;
+    *theta = acos(v1->x) * 180.0 / DS_PI;
+    *phi = atan2(v1->z, v1->y) * 180.0 / DS_PI;
 
     // v2_ref
-    Vec3 v2_ref;
+    DsVec3 v2_ref;
     if (*theta == 0 && *phi == 0) {
-        v2_ref = (Vec3){0.0, 1.0, 0.0};
+        v2_ref = (DsVec3){0.0, 1.0, 0.0};
     } else {
-        Vec3 tmp;
-        detscat_math_vec3_scale(&tmp, v1, detscat_math_vec3_dot(v1, &x_ref));
-        detscat_math_vec3_sub(&v2_ref, &tmp, &x_ref);
-        detscat_math_vec3_normalize(&v2_ref, &v2_ref,
-                                    detscat_math_vec3_abs(&v2_ref));
+        DsVec3 tmp;
+        ds_math_v3scale(&tmp, v1, ds_math_v3dot(v1, &x_ref));
+        ds_math_v3sub(&v2_ref, &tmp, &x_ref);
+        ds_math_v3normalize(&v2_ref, &v2_ref);
     }
 
     // v3_ref
-    Vec3 v3_ref;
-    detscat_math_vec3_cross(&v3_ref, v1, &v2_ref);
-    detscat_math_vec3_normalize(&v3_ref, &v3_ref,
-                                detscat_math_vec3_abs(&v3_ref));
+    DsVec3 v3_ref;
+    ds_math_v3cross(&v3_ref, v1, &v2_ref);
+    ds_math_v3normalize(&v3_ref, &v3_ref);
 
     *beta = atan2(
-        detscat_math_vec3_dot(v2, &v3_ref),
-        detscat_math_vec3_dot(v2, &v2_ref)) * 180.0 / M_PI;
+        ds_math_v3dot(v2, &v3_ref),
+        ds_math_v3dot(v2, &v2_ref)) * 180.0 / DS_PI;
 }
 
-void detscat_math_vec3_angles_to_orientation(double theta, double beta,
-                                             double phi, Vec3 *v1, Vec3 *v2) {
+void ds_math_vec3_angles_to_orientation(double theta, double beta,
+                                             double phi, DsVec3 *v1, DsVec3 *v2) {
 
-    double ct = cos(theta * M_PI / 180.0), st = sin(theta * M_PI / 180.0); 
-    double cp = cos(phi * M_PI / 180.0), sp = sin(phi * M_PI / 180.0); 
-    double cb = cos(beta * M_PI / 180.0), sb = sin(beta * M_PI / 180.0); 
+    double ct = cos(theta * DS_PI / 180.0), st = sin(theta * DS_PI / 180.0); 
+    double cp = cos(phi * DS_PI / 180.0), sp = sin(phi * DS_PI / 180.0); 
+    double cb = cos(beta * DS_PI / 180.0), sb = sin(beta * DS_PI / 180.0); 
 
     v1->x = ct;
     v1->y = st * cp;
@@ -494,7 +492,7 @@ void detscat_math_vec3_angles_to_orientation(double theta, double beta,
 }
 
 
-double detscat_math_vec3_diff(const Vec3* v1, const Vec3* v2) {
+double ds_math_vec3_diff(const DsVec3* v1, const DsVec3* v2) {
     double dx = v1->x - v2->x;
     double dy = v1->y - v2->y;
     double dz = v1->z - v2->z;
@@ -508,7 +506,7 @@ double detscat_math_vec3_diff(const Vec3* v1, const Vec3* v2) {
 
 
 
-void detscat_math_mat3_transpose(Mat3 *transpose, const Mat3 *m) {
+void ds_math_mat3_transpose(DsMat3 *transpose, const DsMat3 *m) {
     assert(transpose && m);
 
     transpose->m11 = m->m11;
@@ -524,7 +522,7 @@ void detscat_math_mat3_transpose(Mat3 *transpose, const Mat3 *m) {
     transpose->m33 = m->m33;
 }
 
-void detscat_math_mat3_vec3_mult(Vec3 *vout, const Mat3 *m, const Vec3 *v) {
+void ds_math_mat3_vec3_mult(DsVec3 *vout, const DsMat3 *m, const DsVec3 *v) {
     assert(vout && m && v);
 
     double t1, t2, t3;
@@ -533,10 +531,10 @@ void detscat_math_mat3_vec3_mult(Vec3 *vout, const Mat3 *m, const Vec3 *v) {
     t2 = m->m21 * v->x + m->m22 * v->y + m->m23 * v->z;
     t3 = m->m31 * v->x + m->m32 * v->y + m->m33 * v->z;
 
-    *vout = (Vec3){t1, t2, t3};
+    *vout = (DsVec3){t1, t2, t3};
 }
 
-void detscat_math_mat3_cplx_vec3_mult(ComplexVec3 *vout, const Mat3 *m, const ComplexVec3 *v) {
+void ds_math_mat3_cplx_vec3_mult(ComplexVec3 *vout, const DsMat3 *m, const ComplexVec3 *v) {
     assert(vout && m && v);
 
     Complex t1, t2, t3;
@@ -553,7 +551,7 @@ void detscat_math_mat3_cplx_vec3_mult(ComplexVec3 *vout, const Mat3 *m, const Co
     *vout = (ComplexVec3){t1, t2, t3};
 }
 
-void detscat_math_mat3_mat3_mult(Mat3 *mout, const Mat3 *m1, const Mat3 *m2) {
+void ds_math_mat3_mat3_mult(DsMat3 *mout, const DsMat3 *m1, const DsMat3 *m2) {
     assert(mout && m1 && m2);
 
     double t1, t2, t3, t4, t5, t6, t7, t8, t9;
@@ -568,20 +566,20 @@ void detscat_math_mat3_mat3_mult(Mat3 *mout, const Mat3 *m1, const Mat3 *m2) {
     t8 = m1->m31 * m2->m12 + m1->m32 * m2->m22 + m1->m33 * m2->m32;
     t9 = m1->m31 * m2->m13 + m1->m32 * m2->m23 + m1->m33 * m2->m33;
 
-    *mout = (Mat3){t1, t2, t3, t4, t5, t6, t7, t8, t9};
+    *mout = (DsMat3){t1, t2, t3, t4, t5, t6, t7, t8, t9};
 }
 
 
-void detscat_math_mat3_basis_to_rotmat(Mat3 *mout, const Vec3 *x, const Vec3 *y, const Vec3 *z) {
+void ds_math_mat3_basis_to_rotmat(DsMat3 *mout, const DsVec3 *x, const DsVec3 *y, const DsVec3 *z) {
     assert(mout && x && y && z);
 
-    *mout = (Mat3){x->x, x->y, x->z, 
+    *mout = (DsMat3){x->x, x->y, x->z, 
              y->x, y->y, y->z,
              z->x, z->y, z->z};
 }
 
 
-void detscat_math_bracket_value(const void *arr, size_t n, size_t stride, size_t var_offset, double target, size_t *idx_low, size_t *idx_high)
+void ds_math_bracket_value(const void *arr, size_t n, size_t stride, size_t var_offset, double target, size_t *idx_low, size_t *idx_high)
 {
     assert(arr && idx_low && idx_high);
 
@@ -626,14 +624,14 @@ void detscat_math_bracket_value(const void *arr, size_t n, size_t stride, size_t
 }
 
 
-double detscat_math_linterp(double x, double f0, double f1, double x0, double x1) {
+double ds_math_linterp(double x, double f0, double f1, double x0, double x1) {
     if (x0 == x1) return f0; 
     return f0 + (x - x0) * (f1 - f0) / (x1 - x0);
 }
 
-Complex detscat_math_cplx_linterp(double x, Complex f0, Complex f1, double x0, double x1) {
+Complex ds_math_cplx_linterp(double x, Complex f0, Complex f1, double x0, double x1) {
     Complex result;
-    result.re = detscat_math_linterp(x, f0.re, f1.re, x0, x1);
-    result.im = detscat_math_linterp(x, f0.im, f1.im, x0, x1);
+    result.re = ds_math_linterp(x, f0.re, f1.re, x0, x1);
+    result.im = ds_math_linterp(x, f0.im, f1.im, x0, x1);
     return result;
 }

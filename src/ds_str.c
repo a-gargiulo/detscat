@@ -1,4 +1,4 @@
-#include "detscat_str.h"
+#include "ds_str.h"
 
 #include <ctype.h>
 #include <stdarg.h>
@@ -8,7 +8,7 @@
 #include <string.h>
 
 
-static bool detscat_str_grow(Str *s, size_t min_capacity) {
+static bool ds_str_grow(DsStr *s, size_t min_capacity) {
     if (!s || min_capacity == 0) return false;
     if (min_capacity > STR_MAX_CAP) return false;
 
@@ -32,7 +32,7 @@ static bool detscat_str_grow(Str *s, size_t min_capacity) {
     return true;
 }
 
-char *detscat_str_raw_trim(char *s) {
+char *ds_str_raw_trim(char *s) {
     if (s == NULL) return NULL;
 
     char *start = s;
@@ -60,7 +60,7 @@ char *detscat_str_raw_trim(char *s) {
     return s;
 }
 
-int detscat_str_raw_strcasecmp(const char *s1, const char *s2) {
+int ds_str_raw_strcasecmp(const char *s1, const char *s2) {
     unsigned char c1, c2;
     while (*s1 || *s2) {
         c1 = (unsigned char)*s1;
@@ -74,7 +74,7 @@ int detscat_str_raw_strcasecmp(const char *s1, const char *s2) {
     return 0;
 }
 
-char *detscat_str_raw_normpath(char *path) {
+char *ds_str_raw_normpath(char *path) {
     if (path == NULL) return NULL;
 
     char *p = path;
@@ -86,7 +86,7 @@ char *detscat_str_raw_normpath(char *path) {
     return path;
 }
 
-char *detscat_str_raw_strdup(const char *s) {
+char *ds_str_raw_strdup(const char *s) {
     if (!s) return NULL;
 
     size_t n_s = strlen(s);
@@ -97,7 +97,7 @@ char *detscat_str_raw_strdup(const char *s) {
     return buf;
 }
 
-bool detscat_str_init(Str *s) {
+bool ds_str_init(DsStr *s) {
     if (!s) return false;
     s->data = malloc(STR_INIT_CAP);
     if (!s->data) return false;
@@ -107,7 +107,7 @@ bool detscat_str_init(Str *s) {
     return true;
 }
 
-bool detscat_str_init_fmt(Str *s, const char *fmt, ...) {
+bool ds_str_init_fmt(DsStr *s, const char *fmt, ...) {
     if (!s || !fmt) return false;
 
     va_list args;
@@ -117,7 +117,7 @@ bool detscat_str_init_fmt(Str *s, const char *fmt, ...) {
 
     if (needed < 0) return false;
 
-    if (!detscat_str_grow(s, (size_t)needed + 1)) return false;
+    if (!ds_str_grow(s, (size_t)needed + 1)) return false;
 
     va_start(args, fmt);
     vsnprintf(s->data, s->capacity, fmt, args);
@@ -127,7 +127,7 @@ bool detscat_str_init_fmt(Str *s, const char *fmt, ...) {
     return true;
 }
 
-void detscat_str_free(Str *s) {
+void ds_str_free(DsStr *s) {
     if (!s) return;
     free(s->data);
     s->data = NULL;
@@ -135,54 +135,54 @@ void detscat_str_free(Str *s) {
     s->capacity = 0;
 }
 
-bool detscat_str_reserve(Str *s, size_t needed_cap) {
+bool ds_str_reserve(DsStr *s, size_t needed_cap) {
     if (!s || needed_cap == 0) return false;
-    return detscat_str_grow(s, needed_cap);
+    return ds_str_grow(s, needed_cap);
 }
 
-bool detscat_str_set(Str *s, const char *src) {
+bool ds_str_set(DsStr *s, const char *src) {
     if (!s || !src) return false;
     size_t n = strlen(src);
-    if (!detscat_str_grow(s, n + 1)) return false;
+    if (!ds_str_grow(s, n + 1)) return false;
     memcpy(s->data, src, n + 1);
     s->length = n;
     return true;
 }
 
-bool detscat_str_copy(Str *dst, const Str *src) {
+bool ds_str_copy(DsStr *dst, const DsStr *src) {
     if (!dst || !src) return false;
-    if (!detscat_str_grow(dst, src->length + 1)) return false;
+    if (!ds_str_grow(dst, src->length + 1)) return false;
     memcpy(dst->data, src->data, src->length + 1);
     dst->length = src->length;
     return true;
 }
 
-bool detscat_str_append_cstr(Str *s, const char *cstr) {
+bool ds_str_append_cstr(DsStr *s, const char *cstr) {
     if (!s || !cstr) return false;
     size_t slen = strlen(cstr);
-    if (!detscat_str_grow(s, s->length + slen + 1)) return false;
+    if (!ds_str_grow(s, s->length + slen + 1)) return false;
     memcpy(s->data + s->length, cstr, slen + 1);
     s->length += slen;
     return true;
 }
 
-bool detscat_str_append_str(Str *s, const Str *other) {
+bool ds_str_append_str(DsStr *s, const DsStr *other) {
     if (!s || !other || !other->data) return false;
-    if (!detscat_str_grow(s, s->length + other->length + 1)) return false;
+    if (!ds_str_grow(s, s->length + other->length + 1)) return false;
     memcpy(s->data + s->length, other->data, other->length + 1);
     s->length += other->length;
     return true;
 }
 
-bool detscat_str_append_char(Str *s, char c) {
+bool ds_str_append_char(DsStr *s, char c) {
     if (!s) return false;
-    if (!detscat_str_grow(s, s->length + 2)) return false;
+    if (!ds_str_grow(s, s->length + 2)) return false;
     s->data[s->length++] = c;
     s->data[s->length] = '\0';
     return true;
 }
 
-bool detscat_str_is_valid(const Str *s) {
+bool ds_str_is_valid(const DsStr *s) {
     if (!s || !s->data) return false;
     if (s->capacity == 0 || s->length > s->capacity) return false;
     if (s->capacity > STR_MAX_CAP) return false;

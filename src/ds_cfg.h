@@ -1,10 +1,10 @@
-#ifndef DETSCAT_CFG_H
-#define DETSCAT_CFG_H
+#ifndef DS_CFG_H
+#define DS_CFG_H
 
 #include "detscat.h"
 
-#include "detscat_math.h"
-#include "detscat_str.h"
+#include "ds_math.h"
+#include "ds_str.h"
 
 #include <stdbool.h>
 
@@ -17,14 +17,14 @@ typedef struct {
     double         beam_diameter_mm;
     Complex        e01_coeff;
     Complex        e02_coeff;
-    Vec3           light_source_direction;
+    DsVec3           light_source_direction;
 
     // Particles
-    Str            particles_file_path;
+    DsStr            particles_file_path;
 
     // Camera
-    Vec3           camera_center_position_m;
-    Vec3           camera_direction;
+    DsVec3           camera_center_position_m;
+    DsVec3           camera_direction;
     double         focal_length_mm;
     double         f_number;
     double         sensor_width_mm;
@@ -32,11 +32,11 @@ typedef struct {
     int            sensor_resolution_x_px;
     int            sensor_resolution_y_px;
 
-} DetScatConfig;
+} DsConfig;
 
-bool detscat_cfg_init(DetScatConfig *cfg, DetScatError *err);
-void detscat_cfg_free(DetScatConfig *cfg);
-bool detscat_cfg_load(const char *cfg_file_path, DetScatConfig *cfg,
-                      DetScatError *err);
+bool ds_cfg_init(DsConfig *cfg, DsError *err);
+void ds_cfg_free(DsConfig *cfg);
+bool ds_cfg_load(const char *cfg_file_path, DsConfig *cfg,
+                      DsError *err);
 
-#endif  // DETSCAT_CFG_H
+#endif  // DS_CFG_H

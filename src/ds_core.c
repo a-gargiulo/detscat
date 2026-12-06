@@ -1,16 +1,16 @@
 #include "detscat.h"
 
-#include "detscat_const.h"
-#include "detscat_camera.h"
-#include "detscat_cfg.h"
-#include "detscat_ddscat.h"
-#include "detscat_error.h"
-#include "detscat_log.h"
-#include "detscat_math.h"
-#include "detscat_prt.h"
-#include "detscat_str.h"
-#include "detscat_transform.h"
-#include "detscat_model.h"
+#include "ds_const.h"
+#include "ds_camera.h"
+#include "ds_cfg.h"
+#include "ds_ddscat.h"
+#include "ds_error.h"
+#include "ds_log.h"
+#include "ds_math.h"
+#include "ds_prt.h"
+#include "ds_str.h"
+#include "ds_transform.h"
+#include "ds_model.h"
 
 #define STB_IMAGE_WRITE_IMPLEMENTATION
 #include "stb_image_write.h"
@@ -26,29 +26,29 @@
 #include <string.h>
 #include <stdint.h>
 
-struct DetScat {
+struct DsContext {
     const char *cfg_file_path;
-    DetScatConfig cfg;
-    DetScatPrt prt;
-    DetScatDdscat ddscat;
-    DetScatCamera cam;
-    DetScatTransform transform;
+    DsConfig cfg;
+    DsPrt prt;
+    DsDdscat ddscat;
+    DsCamera cam;
+    DsTransform transform;
 };
 
 typedef struct {
-    Str type_id;
-    DetScatPrtCaseId case_id;
-    DetScatDdscatFml *fml;
-} DetScatFmlCacheEntry;
+    DsStr type_id;
+    DsPrtCaseId case_id;
+    DsDdscatFml *fml;
+} DsFmlCacheEntry;
 
 typedef struct {
-    DetScatFmlCacheEntry *entries;
+    DsFmlCacheEntry *entries;
     size_t n_entries;
-} DetScatFmlCache;
+} DsFmlCache;
 
 
 // --- Static helper (PRIVATE) ---
-static void detscat_banner_print(FILE *out) {
+static void ds_banner_print(FILE *out) {
     if (!out) out = stdout;
 
     fprintf(out,
@@ -74,7 +74,7 @@ static void detscat_banner_print(FILE *out) {
             __DATE__, __TIME__, __VERSION__);
 }
 
-static void vec3_print(const Vec3 *v) {
+static void vec3_print(const DsVec3 *v) {
     printf("[%10.6f, %10.6f, %10.6f ]", v->x, v->y, v->z);
 }
 
@@ -83,11 +83,11 @@ static void complexvec3_print(const ComplexVec3 *v) {
            v->y.im, v->z.re, v->z.im);
 }
 
-static void str_print(const Str *s) {
+static void str_print(const DsStr *s) {
     printf("\"%s\"", s->data);
 }
 
-static bool find_type_index(const DetScatPrt *prt, const char *type_id,
+static bool find_type_index(const DsPrt *prt, const char *type_id,
                             size_t *out_idx) {
     for (size_t j = 0; j < prt->n_types; ++j) {
         if (strcmp(type_id, prt->types[j].type_id.data) == 0) {
@@ -98,9 +98,9 @@ static bool find_type_index(const DetScatPrt *prt, const char *type_id,
     return false;
 }
 
-static DetScatDdscatFml *detscat_get_cached_fml(DetScatFmlCache *cache,
-                                                Str *type_id,
-                                                DetScatPrtCaseId *case_id) {
+static DsDdscatFml *ds_get_cached_fml(DsFmlCache *cache,
+                                                DsStr *type_id,
+                                                DsPrtCaseId *case_id) {
     for (size_t i = 0; i < cache->n_entries; ++i) {
         if (strcmp(cache->entries[i].type_id.data, type_id->data) == 0 &&
             cache->entries[i].case_id.w == case_id->w &&
@@ -112,14 +112,14 @@ static DetScatDdscatFml *detscat_get_cached_fml(DetScatFmlCache *cache,
     return NULL;  // not in cache
 }
 
-static void detscat_cache_fml(DetScatFmlCache *cache, Str *type_id,
-                              DetScatPrtCaseId *case_id,
-                              DetScatDdscatFml *fml) {
+static void ds_cache_fml(DsFmlCache *cache, DsStr *type_id,
+                              DsPrtCaseId *case_id,
+                              DsDdscatFml *fml) {
 
     cache->entries = realloc(
-        cache->entries, sizeof(DetScatFmlCacheEntry) * (cache->n_entries + 1));
-    cache->entries[cache->n_entries].type_id = (Str){0};
-    detscat_str_copy(&cache->entries[cache->n_entries].type_id, type_id);
+        cache->entries, sizeof(DsFmlCacheEntry) * (cache->n_entries + 1));
+    cache->entries[cache->n_entries].type_id = (DsStr){0};
+    ds_str_copy(&cache->entries[cache->n_entries].type_id, type_id);
     cache->entries[cache->n_entries].case_id.w = case_id->w;
     cache->entries[cache->n_entries].case_id.r = case_id->r;
     cache->entries[cache->n_entries].case_id.k = case_id->k;
@@ -127,18 +127,18 @@ static void detscat_cache_fml(DetScatFmlCache *cache, Str *type_id,
     cache->n_entries++;
 }
 
-static void detscat_cache_free_fml(DetScatFmlCache *cache) {
+static void ds_cache_free_fml(DsFmlCache *cache) {
     if (!cache) return;
 
     for (size_t i = 0; i < cache->n_entries; ++i) {
-        detscat_str_free(&cache->entries[i].type_id);
+        ds_str_free(&cache->entries[i].type_id);
     }
     free(cache->entries);  // free only the array of entries
     cache->entries = NULL;
     cache->n_entries = 0;
 }
 
-static void detscat_fml_acquire(DetScatDdscatFml *fml) {
+static void ds_fml_acquire(DsDdscatFml *fml) {
     if (!fml) return;
 
     assert(fml->refcount > 0);
@@ -147,14 +147,14 @@ static void detscat_fml_acquire(DetScatDdscatFml *fml) {
 }
 
 static int cmp_phi(const void *a, const void *b) {
-    const DetScatDdscatFmatrix *fa = (const DetScatDdscatFmatrix *)a;
-    const DetScatDdscatFmatrix *fb = (const DetScatDdscatFmatrix *)b;
+    const DsDdscatFmatrix *fa = (const DsDdscatFmatrix *)a;
+    const DsDdscatFmatrix *fb = (const DsDdscatFmatrix *)b;
     return (fa->phi > fb->phi) - (fa->phi < fb->phi);
 }
 
 
 
-static void detscat_compute_ddscat_case_mean_std(DetScatDdscatCase *cases, size_t n, double *mean, double *std) {
+static void ds_compute_ddscat_case_mean_std(DsDdscatCase *cases, size_t n, double *mean, double *std) {
 
     for (size_t i = 0; i < 8; ++i) { mean[i] = 0; std[i] = 0; }
 
@@ -193,7 +193,7 @@ static void detscat_compute_ddscat_case_mean_std(DetScatDdscatCase *cases, size_
 }
 
 
-static void detscat_normalize_ddscat_case(const DetScatDdscatCase *c, 
+static void ds_normalize_ddscat_case(const DsDdscatCase *c, 
                                           double* mean,
                                           double* std,
                                           double* out) {
@@ -209,7 +209,7 @@ static void detscat_normalize_ddscat_case(const DetScatDdscatCase *c,
     }
 }
 
-static double detscat_euclidean_distance_vec8(const double* a, 
+static double ds_euclidean_distance_vec8(const double* a, 
                                               const double* b) {
     double sum = 0;
     for(size_t i = 0; i < 8; ++i) {
@@ -220,26 +220,26 @@ static double detscat_euclidean_distance_vec8(const double* a,
 }
 
 
-static int detscat_find_nearest_case_id(DetScatDdscatCase* cases, int n, double* mean, double* std,
+static int ds_find_nearest_case_id(DsDdscatCase* cases, int n, double* mean, double* std,
                       double wavelength, double radius,
-                      const Vec3 *a1, const Vec3 *a2) {
+                      const DsVec3 *a1, const DsVec3 *a2) {
 
-    DetScatDdscatCase target;
+    DsDdscatCase target;
     target.wavelength = wavelength;
     target.radius = radius;
     target.orientation.a1 = *a1;
     target.orientation.a2 = *a2;
 
     double target_norm[8];
-    detscat_normalize_ddscat_case(&target, mean, std, target_norm);
+    ds_normalize_ddscat_case(&target, mean, std, target_norm);
 
     double min_dist = 1e308;
     int min_index = -1;
 
     for(int i = 0; i < n; ++i){
         double c_norm[8];
-        detscat_normalize_ddscat_case(&cases[i], mean, std, c_norm);
-        double d = detscat_euclidean_distance_vec8(c_norm, target_norm);
+        ds_normalize_ddscat_case(&cases[i], mean, std, c_norm);
+        double d = ds_euclidean_distance_vec8(c_norm, target_norm);
         if (d < min_dist){
             min_dist = d;
             min_index = i;
@@ -249,15 +249,15 @@ static int detscat_find_nearest_case_id(DetScatDdscatCase* cases, int n, double*
     return min_index;
 }
 
-// static ComplexVec2 detscat_form_input_pol(const DetScat *detscat) {
+// static ComplexVec2 ds_form_input_pol(const DsContext *detscat) {
 //     assert(detscat);
 
-//     Vec3 eps_inc;
+//     DsVec3 eps_inc;
 
-//     Vec3 a_pol;
+//     DsVec3 a_pol;
 //     if (strcmp(detscat->cfg.polarization_axis.data, "auto") == 0) {
 
-//         eps_inc = (Vec3){0.0, 1.0, 0.0};
+//         eps_inc = (DsVec3){0.0, 1.0, 0.0};
 //     } else {
         
 //     }
@@ -267,92 +267,92 @@ static int detscat_find_nearest_case_id(DetScatDdscatCase* cases, int n, double*
 
 
 // --- Public API ---
-bool detscat_init(DetScatError *err) {
-    detscat_log_init_lock();
-    detscat_banner_print(NULL);
+bool ds_init(DsError *err) {
+    ds_log_init_lock();
+    ds_banner_print(NULL);
     return true;
 }
 
-void detscat_shutdown(void) {
-    detscat_log_destroy_lock();
+void ds_shutdown(void) {
+    ds_log_destroy_lock();
 }
 
-DetScat *detscat_create(const char *cfg_file_path, DetScatError *err) {
+DsContext *ds_create(const char *cfg_file_path, DsError *err) {
     if (!cfg_file_path || !*cfg_file_path) {
-        DETSCAT_SET_ERROR(err, DETSCAT_ERR_INVALID_ARG,
+        DS_SET_ERROR(err, DS_ERR_INVALID_ARG,
                           "Invalid cfg file path");
         return NULL;
     }
 
-    DetScat *detscat = calloc(1, sizeof(*detscat));
+    DsContext *detscat = calloc(1, sizeof(*detscat));
     if (!detscat) {
-        DETSCAT_SET_ERROR(err, DETSCAT_ERR_MEMORY,
+        DS_SET_ERROR(err, DS_ERR_MEMORY,
                           "Could not allocate memory for DetScat context");
         return NULL;
     }
 
     detscat->cfg_file_path = cfg_file_path;
-    detscat->cfg = (DetScatConfig){0};
-    detscat->prt = (DetScatPrt){0};
-    detscat->ddscat = (DetScatDdscat){0};
-    detscat->cam = (DetScatCamera){0};
-    detscat->transform = (DetScatTransform){0};
+    detscat->cfg = (DsConfig){0};
+    detscat->prt = (DsPrt){0};
+    detscat->ddscat = (DsDdscat){0};
+    detscat->cam = (DsCamera){0};
+    detscat->transform = (DsTransform){0};
 
-    if (!detscat_cfg_init(&detscat->cfg, err)) goto error_cleanup;
+    if (!ds_cfg_init(&detscat->cfg, err)) goto error_cleanup;
 
-    if (!detscat_cfg_load(cfg_file_path, &detscat->cfg, err))
+    if (!ds_cfg_load(cfg_file_path, &detscat->cfg, err))
         goto error_cleanup;
 
     return detscat;
 
 error_cleanup:
-    detscat_cfg_free(&detscat->cfg);
+    ds_cfg_free(&detscat->cfg);
     free(detscat);
     return NULL;
 }
 
-void detscat_destroy(DetScat **detscat) {
+void ds_destroy(DsContext **detscat) {
     if (!detscat || !*detscat) return;
 
-    DetScat *d = *detscat;
+    DsContext *d = *detscat;
 
-    detscat_cfg_free(&d->cfg);
-    detscat_prt_free(&d->prt);
-    detscat_ddscat_free(&d->ddscat);
-    detscat_camera_free(&d->cam);
+    ds_cfg_free(&d->cfg);
+    ds_prt_free(&d->prt);
+    ds_ddscat_free(&d->ddscat);
+    ds_camera_free(&d->cam);
 
-    *d = (DetScat){0};
+    *d = (DsContext){0};
 
     free(d);
     *detscat = NULL;
 }
 
-bool detscat_load_data(DetScat *detscat, DetScatError *err) {
+bool ds_load_data(DsContext *detscat, DsError *err) {
     assert(detscat);
 
     if (!detscat) {
-        DETSCAT_SET_ERROR(err, DETSCAT_ERR_INVALID_ARG,
+        DS_SET_ERROR(err, DS_ERR_INVALID_ARG,
                           "DetScat object does not exist / is null");
         return false;
     }
 
     if (!detscat->cfg.particles_file_path.data ||
         !*detscat->cfg.particles_file_path.data) {
-        DETSCAT_SET_ERROR(err, DETSCAT_ERR_INVALID_ARG,
+        DS_SET_ERROR(err, DS_ERR_INVALID_ARG,
                           "Invalid particles file path");
         return false;
     }
     const char *prt_file_path = detscat->cfg.particles_file_path.data;
 
     // PRT
-    if (!detscat_prt_load(prt_file_path, &detscat->prt, err)) goto cleanup;
+    if (!ds_prt_load(prt_file_path, &detscat->prt, err)) goto cleanup;
 
-    Vec3 centroid;
-    detscat_math_vec3_centroid(&centroid,
+    DsVec3 centroid;
+    ds_math_v3centroid(&centroid,
                                detscat->prt.particles,
                                detscat->prt.n_particles,
-                               sizeof(DetScatPrtParticle),
-                               offsetof(DetScatPrtParticle, position));
+                               sizeof(DsPrtParticle),
+                               offsetof(DsPrtParticle, position));
 
     // TEST
     // ---
@@ -372,39 +372,37 @@ bool detscat_load_data(DetScat *detscat, DetScatError *err) {
     //---
 
 
-    Vec3 xprime, yprime, zprime;
-    detscat_math_vec3_build_basis(&detscat->cfg.light_source_direction,
-                                  &(Vec3){0, 1, 0},
-                                  AXIS_X,
-                                  &xprime,
-                                  &yprime,
-                                  &zprime);
+    DsVec3 xprime, yprime, zprime;
+    ds_math_v3basis_from_dir(&xprime, &yprime, &zprime,
+                             &detscat->cfg.light_source_direction,
+                             &(DsVec3){0, 1, 0},
+                             DS_AXIS_X);
 
-    detscat_math_mat3_basis_to_rotmat(&detscat->transform.rotation, 
+    ds_math_mat3_basis_to_rotmat(&detscat->transform.rotation, 
                                       &xprime, &yprime, &zprime);
-    detscat_math_mat3_vec3_mult(&detscat->transform.translation, &detscat->transform.rotation, &centroid);
-    detscat_math_vec3_scale(&detscat->transform.translation, &detscat->transform.translation, -1);
+    ds_math_mat3_vec3_mult(&detscat->transform.translation, &detscat->transform.rotation, &centroid);
+    ds_math_v3scale(&detscat->transform.translation, &detscat->transform.translation, -1);
 
-    detscat_prt_transform(detscat->prt.particles,
+    ds_prt_transform(detscat->prt.particles,
                           detscat->prt.n_particles,
                           &detscat->transform.translation,
                           &detscat->transform.rotation);
 
     // TEST ROTATIONS
 
-    Vec3 tunnel_basis[3] = {{1, 0, 0}, {0, 1, 0}, {0, 0, 1}};
-    Vec3 world_basis[3];
+    DsVec3 tunnel_basis[3] = {{1, 0, 0}, {0, 1, 0}, {0, 0, 1}};
+    DsVec3 world_basis[3];
 
     FILE *fb = fopen("basis.txt", "w");
     for (size_t i = 0; i < 3; ++i) {
         fprintf(fb, "%lf %lf %lf\n", tunnel_basis[i].x, tunnel_basis[i].y, tunnel_basis[i].z);
     }
-    Mat3 test_rotmat;
-    detscat_math_mat3_transpose(&test_rotmat, &detscat->transform.rotation);
+    DsMat3 test_rotmat;
+    ds_math_mat3_transpose(&test_rotmat, &detscat->transform.rotation);
     for (size_t i = 0; i < 3; ++i) {
-        // detscat_math_vec3_sub(&world_basis[i], &tunnel_basis[i], &detscat->transform.translation)
-        detscat_math_mat3_vec3_mult(&world_basis[i], &test_rotmat, &tunnel_basis[i]);
-        detscat_math_vec3_normalize(&world_basis[i], &world_basis[i], detscat_math_vec3_abs(&world_basis[i]));
+        // ds_math_v3sub(&world_basis[i], &tunnel_basis[i], &detscat->transform.translation)
+        ds_math_mat3_vec3_mult(&world_basis[i], &test_rotmat, &tunnel_basis[i]);
+        ds_math_v3normalize(&world_basis[i], &world_basis[i]);
         fprintf(fb, "%lf %lf %lf\n", world_basis[i].x, world_basis[i].y, world_basis[i].z);
     }
     fprintf(fb, "%lf %lf %lf\n%lf %lf %lf\n%lf %lf %lf\n",
@@ -420,33 +418,33 @@ bool detscat_load_data(DetScat *detscat, DetScatError *err) {
 
 
     // DDSCAT
-    DetScatFmlCache fml_cache = {0};
+    DsFmlCache fml_cache = {0};
 
     size_t n_pars = detscat->prt.n_types;
     size_t n_fmls = detscat->prt.n_particles;
     size_t n_par_idxs = detscat->prt.n_particles;
-    if (!detscat_ddscat_init(&detscat->ddscat, n_pars, n_fmls, n_par_idxs, err)) goto cleanup_ddscat;
+    if (!ds_ddscat_init(&detscat->ddscat, n_pars, n_fmls, n_par_idxs, err)) goto cleanup_ddscat;
 
     // PARS
     for (size_t i = 0; i < n_pars; ++i) {
         const char *par_dir = detscat->prt.types[i].data_dir.data;
 
-        Str par_file_path = {0};
-        if (!detscat_str_init_fmt(
+        DsStr par_file_path = {0};
+        if (!ds_str_init_fmt(
             &par_file_path, "%s%sddscat.par", par_dir,
             (par_dir[0] && par_dir[strlen(par_dir) - 1] != '/') ? "/" : "")) {
-            DETSCAT_SET_ERROR(err, DETSCAT_ERR_MEMORY,
+            DS_SET_ERROR(err, DS_ERR_MEMORY,
                               "Could not allocate memory for .par file path");
-            detscat_str_free(&par_file_path);
+            ds_str_free(&par_file_path);
         }
 
-        if (!detscat_ddscat_par_load(par_file_path.data,
+        if (!ds_ddscat_par_load(par_file_path.data,
                                      &detscat->ddscat.pars[i], err)) {
-            detscat_str_free(&par_file_path);
+            ds_str_free(&par_file_path);
             goto cleanup_ddscat;
         }
 
-        detscat_str_free(&par_file_path);
+        ds_str_free(&par_file_path);
     }
 
 
@@ -456,7 +454,7 @@ bool detscat_load_data(DetScat *detscat, DetScatError *err) {
         size_t idx;
         if (!find_type_index(&detscat->prt,
                              detscat->prt.particles[i].type_id.data, &idx)) {
-            DETSCAT_SET_ERROR(err, DETSCAT_ERR_KEY_LOOKUP,
+            DS_SET_ERROR(err, DS_ERR_KEY_LOOKUP,
                               "Particle type '%s' not found in definitions",
                               detscat->prt.particles[i].type_id.data);
             goto cleanup_ddscat;
@@ -464,12 +462,12 @@ bool detscat_load_data(DetScat *detscat, DetScatError *err) {
         detscat->ddscat.par_idxs[i] = idx;
 
         double mean[8], std[8];
-        detscat_compute_ddscat_case_mean_std(
+        ds_compute_ddscat_case_mean_std(
             detscat->ddscat.pars[idx].cases,
             detscat->ddscat.pars[idx].n_cases,
             mean, std);
 
-        int nearest_idx = detscat_find_nearest_case_id(
+        int nearest_idx = ds_find_nearest_case_id(
             detscat->ddscat.pars[idx].cases, 
             detscat->ddscat.pars[idx].n_cases,
             mean,
@@ -492,14 +490,14 @@ bool detscat_load_data(DetScat *detscat, DetScatError *err) {
             detscat->prt.particles[i].eff_radius_um -
             detscat->ddscat.pars[idx].cases[nearest_idx].radius) / 
             detscat->ddscat.pars[idx].cases[nearest_idx].radius;
-        double delta_a1 = 100.0 * detscat_math_vec3_diff(
+        double delta_a1 = 100.0 * ds_math_vec3_diff(
             &detscat->prt.particles[i].orientation.a1,
             &detscat->ddscat.pars[idx].cases[nearest_idx].orientation.a1);  
-        double delta_a2 = 100.0 * detscat_math_vec3_diff(
+        double delta_a2 = 100.0 * ds_math_vec3_diff(
             &detscat->prt.particles[i].orientation.a2,
             &detscat->ddscat.pars[idx].cases[nearest_idx].orientation.a2);  
 
-        detscat_log(DETSCAT_INFO,
+        ds_log(DS_INFO,
             "\n\nParticle %zu / %zu\n"
             "--------------------------------------------------------------------------------\n"
             "    %-14s :  %12.3f nm  |  %12.3f um  |  [%6.3f, %6.3f, %6.3f]  |  [%6.3f, %6.3f, %6.3f]  |\n"
@@ -535,46 +533,46 @@ bool detscat_load_data(DetScat *detscat, DetScatError *err) {
 
         const char *fml_dir = detscat->prt.types[idx].data_dir.data;
 
-        Str fml_file_path = {0};
-        if (!detscat_str_init_fmt(
+        DsStr fml_file_path = {0};
+        if (!ds_str_init_fmt(
             &fml_file_path, "%s%sw%03dr%03dk%03d.fml", fml_dir,
             (fml_dir[0] && fml_dir[strlen(fml_dir) - 1] != '/') ? "/" : "",
             detscat->prt.particles[i].case_id.w,
             detscat->prt.particles[i].case_id.r,
             detscat->prt.particles[i].case_id.k)) {
             
-            DETSCAT_SET_ERROR(err, DETSCAT_ERR_MEMORY,
+            DS_SET_ERROR(err, DS_ERR_MEMORY,
                               "Could not allocate memory for .fml file path");
-            detscat_str_free(&fml_file_path);
+            ds_str_free(&fml_file_path);
             goto cleanup_ddscat;
         }
 
         // check cache
         // for each particle, check if type_id and case_id were cached
         // retrieve corresponding fml file --> pointer to fml struct
-        DetScatDdscatFml *cached_fml = detscat_get_cached_fml(
+        DsDdscatFml *cached_fml = ds_get_cached_fml(
             &fml_cache, &detscat->prt.particles[i].type_id,
             &detscat->prt.particles[i].case_id);
 
         if (cached_fml) {
-            detscat_fml_acquire(cached_fml);
+            ds_fml_acquire(cached_fml);
             // reuse cached fml
             detscat->ddscat.fmls[i] = cached_fml; // cache was wrongly copied before
         } else {
             // allocate fml struct on demand
-            DetScatDdscatFml *new_fml = calloc(1, sizeof(*new_fml));
+            DsDdscatFml *new_fml = calloc(1, sizeof(*new_fml));
             if (!new_fml) {
-                DETSCAT_SET_ERROR(err, DETSCAT_ERR_MEMORY,
+                DS_SET_ERROR(err, DS_ERR_MEMORY,
                                   "Could not allocate memory for temporary fml handle");
-                detscat_str_free(&fml_file_path);
+                ds_str_free(&fml_file_path);
                 goto cleanup_ddscat;
             }
 
-            if (!detscat_ddscat_fml_load(fml_file_path.data,
+            if (!ds_ddscat_fml_load(fml_file_path.data,
                                          new_fml,
                                          &detscat->ddscat.pars[idx], err)) {
                 free(new_fml);
-                detscat_str_free(&fml_file_path);
+                ds_str_free(&fml_file_path);
                 goto cleanup_ddscat;
             }
             
@@ -582,30 +580,30 @@ bool detscat_load_data(DetScat *detscat, DetScatError *err) {
             qsort(new_fml->fmats, new_fml->n_fmats, sizeof(*new_fml->fmats), cmp_phi);
 
             // store in cache for future reuse
-            detscat_cache_fml(&fml_cache, &detscat->prt.particles[i].type_id,
+            ds_cache_fml(&fml_cache, &detscat->prt.particles[i].type_id,
                               &detscat->prt.particles[i].case_id,
                               new_fml);
             detscat->ddscat.fmls[i] = new_fml;
         }
 
-        detscat_str_free(&fml_file_path);
+        ds_str_free(&fml_file_path);
     }
 
-    detscat_cache_free_fml(&fml_cache);
-    detscat_log(DETSCAT_INFO, "Successfully loaded simulation data");
+    ds_cache_free_fml(&fml_cache);
+    ds_log(DS_INFO, "Successfully loaded simulation data");
     return true;
 
 cleanup_ddscat:
-    detscat_cache_free_fml(&fml_cache);
-    detscat_ddscat_free(&detscat->ddscat);
+    ds_cache_free_fml(&fml_cache);
+    ds_ddscat_free(&detscat->ddscat);
 cleanup:
-    detscat_prt_free(&detscat->prt);
+    ds_prt_free(&detscat->prt);
     return false;
 }
 
-bool detscat_setup_camera(DetScat *detscat, DetScatError *err) {
+bool ds_setup_camera(DsContext *detscat, DsError *err) {
 
-    if (!detscat_camera_init(&detscat->cam, &detscat->cfg, &detscat->transform, err)) return false;
+    if (!ds_camera_init(&detscat->cam, &detscat->cfg, &detscat->transform, err)) return false;
 
     return true;
 
@@ -624,7 +622,7 @@ bool detscat_setup_camera(DetScat *detscat, DetScatError *err) {
 
 
 
-void detscat_print_cfg(const DetScat *detscat) {
+void ds_print_cfg(const DsContext *detscat) {
     if (!detscat) return;
 
     printf("\n");
@@ -645,7 +643,7 @@ void detscat_print_cfg(const DetScat *detscat) {
     printf("        %-25s: %10.6f\n", "beam_diameter_mm",
            detscat->cfg.beam_diameter_mm);
 
-    // Vec3
+    // DsVec3
     printf("        %-25s: ", "camera_center_position_m");
     vec3_print(&detscat->cfg.camera_center_position_m);
     printf("\n");
@@ -671,7 +669,7 @@ void detscat_print_cfg(const DetScat *detscat) {
 }
 
 // TODO: expand
-void detscat_print_prt(const DetScat *detscat) {
+void ds_print_prt(const DsContext *detscat) {
     if (!detscat) return; 
 
     for (size_t i = 0; i < detscat->prt.n_particles; ++i) {
@@ -687,7 +685,7 @@ void detscat_print_prt(const DetScat *detscat) {
 }
 
 // TODO: expand
-void detscat_print_ddscat(const DetScat *detscat) {
+void ds_print_ddscat(const DsContext *detscat) {
     if (!detscat) return; 
 
     for (size_t i = 0; i < detscat->ddscat.n_pars; ++i) {
@@ -738,30 +736,30 @@ void detscat_print_ddscat(const DetScat *detscat) {
 }
 
 // working
-  // void detscat_simulation_run(DetScat *detscat) {
+  // void ds_simulation_run(DsContext *detscat) {
   //     assert(detscat);
 
-  //     double k = 2.0 * M_PI / (detscat->cfg.wavelength_nm * DETSCAT_CONST_NM2M);
-  //     Vec3 k_i = {k, 0, 0};
+  //     double k = 2.0 * DS_PI / (detscat->cfg.wavelength_nm * DS_CONST_NM2M);
+  //     DsVec3 k_i = {k, 0, 0};
 
   //     ComplexVec2 inc_pol = {detscat->cfg.e01_coeff, detscat->cfg.e02_coeff};
-  //     detscat_math_cplx_vec2_normalize(&inc_pol, &inc_pol, detscat_math_cplx_vec2_abs(&inc_pol));
+  //     ds_math_cplx_vec2_normalize(&inc_pol, &inc_pol, ds_math_cplx_vec2_abs(&inc_pol));
 
-  //     double Dsq = (detscat->cfg.beam_diameter_mm * DETSCAT_CONST_MM2M) * 
-  //                  (detscat->cfg.beam_diameter_mm * DETSCAT_CONST_MM2M); 
-  //     double A = Dsq * M_PI / 4.0;
-  //     double Ep = detscat->cfg.pulse_energy_mj * DETSCAT_CONST_MJ2J;
-  //     double taup = detscat->cfg.pulse_width_ns * DETSCAT_CONST_NS2S;
-  //     double E0 = sqrt(2 * Ep / taup / A / DETSCAT_CONST_C_M_S / DETSCAT_CONST_EPS0_F_M);
+  //     double Dsq = (detscat->cfg.beam_diameter_mm * DS_CONST_MM2M) * 
+  //                  (detscat->cfg.beam_diameter_mm * DS_CONST_MM2M); 
+  //     double A = Dsq * DS_PI / 4.0;
+  //     double Ep = detscat->cfg.pulse_energy_mj * DS_CONST_MJ2J;
+  //     double taup = detscat->cfg.pulse_width_ns * DS_CONST_NS2S;
+  //     double E0 = sqrt(2 * Ep / taup / A / DS_CONST_C_M_S / DS_CONST_EPS0_F_M);
 
-  //     Vec3 cam_center;
-  //     detscat_math_mat3_vec3_mult(&cam_center, &detscat->transform.rotation, &detscat->cfg.camera_center_position_m);
-  //     detscat_math_vec3_add(&cam_center, &cam_center, &detscat->transform.translation);
+  //     DsVec3 cam_center;
+  //     ds_math_mat3_vec3_mult(&cam_center, &detscat->transform.rotation, &detscat->cfg.camera_center_position_m);
+  //     ds_math_v3add(&cam_center, &cam_center, &detscat->transform.translation);
 
   //     #pragma omp parallel for schedule(static)
   //     for (int v = 0; v < detscat->cam.image.height; ++v) {
   //         for (int u = 0; u < detscat->cam.image.width; ++u) {
-  //             int idx = detscat_camera_get_pixel_index(u, v, &detscat->cam.image);
+  //             int idx = ds_camera_get_pixel_index(u, v, &detscat->cam.image);
 
   //             // Compute pixel direction in camera frame
   //             double c_x = detscat->cam.intrinsics.c_x; 
@@ -770,66 +768,66 @@ void detscat_print_ddscat(const DetScat *detscat) {
   //             double p_y = detscat->cam.intrinsics.p_y; 
   //             double f   = detscat->cam.intrinsics.f; 
 
-  //             Vec3 d_cam = {(u - c_x) * p_x / f, (v - c_y) * p_y / f, 1.0};
+  //             DsVec3 d_cam = {(u - c_x) * p_x / f, (v - c_y) * p_y / f, 1.0};
 
   //             // Rotate to world frame
-  //             Vec3 d_world;
-  //             detscat_math_mat3_vec3_mult(&d_world, &detscat->cam.extrinsics.rotation, &d_cam);
-  //             detscat_math_vec3_normalize(&d_world, &d_world, detscat_math_vec3_abs(&d_world));
+  //             DsVec3 d_world;
+  //             ds_math_mat3_vec3_mult(&d_world, &detscat->cam.extrinsics.rotation, &d_cam);
+  //             ds_math_v3normalize(&d_world, &d_world);
 
   //             ComplexVec2 sum = {0};
 
   //             for (size_t i = 0; i < detscat->prt.n_particles; ++i) {
-  //                 Vec3 r_particle = detscat->prt.particles[i].position;
+  //                 DsVec3 r_particle = detscat->prt.particles[i].position;
 
   //                 // Particle-to-pixel vector
-  //                 Vec3 r_pixel;
-  //                 Vec3 d_world_scaled;
-  //                 detscat_math_vec3_scale(&d_world_scaled, &d_world, 1.0);
-  //                 detscat_math_vec3_add(&r_pixel, &cam_center, &d_world_scaled); // choose distance 1 m, normalized later
+  //                 DsVec3 r_pixel;
+  //                 DsVec3 d_world_scaled;
+  //                 ds_math_v3scale(&d_world_scaled, &d_world, 1.0);
+  //                 ds_math_v3add(&r_pixel, &cam_center, &d_world_scaled); // choose distance 1 m, normalized later
 
-  //                 Vec3 particle_to_pixel;
-  //                 detscat_math_vec3_sub(&particle_to_pixel, &r_pixel, &r_particle);
-  //                 double dist = detscat_math_vec3_abs(&particle_to_pixel);
-  //                 detscat_math_vec3_normalize(&particle_to_pixel, &particle_to_pixel, dist);
+  //                 DsVec3 particle_to_pixel;
+  //                 ds_math_v3sub(&particle_to_pixel, &r_pixel, &r_particle);
+  //                 double dist = ds_math_v3norm(&particle_to_pixel);
+  //                 ds_math_vec3_normalize(&particle_to_pixel, &particle_to_pixel, dist);
 
   //                 // Compute angle between particle-to-pixel vector and pixel direction
-  //                 double cos_angle = detscat_math_vec3_dot(&particle_to_pixel, &d_world);
+  //                 double cos_angle = ds_math_v3dot(&particle_to_pixel, &d_world);
   //                 if (cos_angle <= 0) continue; // behind particle, skip
 
   //                 // Weight based on solid angle / angular proximity (simple Gaussian)
-  //                 double sigma = 0.5 * M_PI * p_x / f; // approximate angular pixel size
+  //                 double sigma = 0.5 * DS_PI * p_x / f; // approximate angular pixel size
   //                 double w = exp(- (acos(cos_angle) * acos(cos_angle)) / (2.0 * sigma * sigma));
 
   //                 // Scattering matrix from DDScat
-  //                 // Vec3 k_s = {k * particle_to_pixel.x, k * particle_to_pixel.y, k * particle_to_pixel.z};
-  //                 Vec3 particle_to_cam;
-  //                 detscat_math_vec3_sub(&particle_to_cam, &cam_center, &r_particle);
-  //                 detscat_math_vec3_normalize(&particle_to_cam, &particle_to_cam, detscat_math_vec3_abs(&particle_to_cam));
-  //                 Vec3 k_s = {k * particle_to_cam.x, k * particle_to_cam.y, k * particle_to_cam.z};
-  //                 double phi   = atan2(k_s.z, k_s.y) * 180.0 / M_PI;
-  //                 double theta = acos(k_s.x / k) * 180.0 / M_PI;
+  //                 // DsVec3 k_s = {k * particle_to_pixel.x, k * particle_to_pixel.y, k * particle_to_pixel.z};
+  //                 DsVec3 particle_to_cam;
+  //                 ds_math_v3sub(&particle_to_cam, &cam_center, &r_particle);
+  //                 ds_math_v3normalize(&particle_to_cam, &particle_to_cam);
+  //                 DsVec3 k_s = {k * particle_to_cam.x, k * particle_to_cam.y, k * particle_to_cam.z};
+  //                 double phi   = atan2(k_s.z, k_s.y) * 180.0 / DS_PI;
+  //                 double theta = acos(k_s.x / k) * 180.0 / DS_PI;
 
-  //                 ComplexMat2 fmatrix = detscat_ddscat_get_fmatrix(detscat->ddscat.fmls[i], phi, theta);
+  //                 ComplexMat2 fmatrix = ds_ddscat_get_fmatrix(detscat->ddscat.fmls[i], phi, theta);
 
-  //                 double phase = detscat_math_vec3_dot(&k_i, &r_particle) - detscat_math_vec3_dot(&k_s, &r_particle);
-  //                 Complex exp_phase = detscat_math_cplx_exp((Complex){0.0, phase});
+  //                 double phase = ds_math_v3dot(&k_i, &r_particle) - ds_math_v3dot(&k_s, &r_particle);
+  //                 Complex exp_phase = ds_math_cexp((Complex){0.0, phase});
 
   //                 ComplexVec2 fp;
-  //                 detscat_math_cplx_mat2_cplx_vec2_mult(&fp, &fmatrix, &inc_pol);
-  //                 detscat_math_cplx_vec2_scale(&fp, &fp, exp_phase);
+  //                 ds_math_cplx_mat2_cplx_vec2_mult(&fp, &fmatrix, &inc_pol);
+  //                 ds_math_cplx_vec2_scale(&fp, &fp, exp_phase);
 
   //                 // Prefactor: distance decay
-  //                 double dist2 = detscat_math_vec3_abs(&particle_to_cam);
+  //                 double dist2 = ds_math_v3norm(&particle_to_cam);
   //                 Complex prefac = (Complex){E0 / (k * dist2) * w, 0.0};
-  //                 detscat_math_cplx_vec2_scale(&fp, &fp, prefac);
+  //                 ds_math_cplx_vec2_scale(&fp, &fp, prefac);
 
-  //                 detscat_math_cplx_vec2_add(&sum, &sum, &fp);
+  //                 ds_math_cplx_vec2_add(&sum, &sum, &fp);
   //             }
 
-  //             double Es_abs = detscat_math_cplx_vec2_abs(&sum);
+  //             double Es_abs = ds_math_cplx_vec2_abs(&sum);
   //             double n = 1;
-  //             double I = 0.5 * DETSCAT_CONST_C_M_S * DETSCAT_CONST_EPS0_F_M * Es_abs * Es_abs * n;
+  //             double I = 0.5 * DS_CONST_C_M_S * DS_CONST_EPS0_F_M * Es_abs * Es_abs * n;
 
   //             detscat->cam.image.intensities[idx] = I;
   //         }
@@ -837,7 +835,7 @@ void detscat_print_ddscat(const DetScat *detscat) {
   // }
   //
 
-static int detscat_pupil(double x, double y, double R) {
+static int ds_pupil(double x, double y, double R) {
     if (x * x + y * y <= R * R)
         return 1;
     else
@@ -847,7 +845,7 @@ static int detscat_pupil(double x, double y, double R) {
 
 
 
-static void detscat_fftshift2D(fftw_complex* data, int N_x, int N_y) {
+static void ds_fftshift2D(fftw_complex* data, int N_x, int N_y) {
     fftw_complex* tmp = calloc(N_x * N_y, sizeof(fftw_complex));
     for (int y = 0; y < N_y; ++y) {
         int y_new = (y + N_y / 2) % N_y;
@@ -906,19 +904,19 @@ static void save_pgm(const char* filename, double* I, int N_x, int N_y) {
 
 
 
-bool detscat_simulation_run(DetScat *detscat, DetScatError *err) {
+bool ds_simulation_run(DsContext *detscat, DsError *err) {
     assert(detscat);
 
     bool exit_code = true;
 
-    double lam = detscat->cfg.wavelength_nm * DETSCAT_CONST_NM2M;
+    double lam = detscat->cfg.wavelength_nm * DS_CONST_NM2M;
 
 
-    double zcam = detscat_math_vec3_abs(&detscat->cfg.camera_center_position_m);
+    double zcam = ds_math_v3norm(&detscat->cfg.camera_center_position_m);
 
     // const double z = detscat->cam.intrinsics.f;
     const double z = 1/((1/detscat->cam.intrinsics.f) - (1/zcam));
-    detscat_log(DETSCAT_INFO, "Distance: %lf", z);
+    ds_log(DS_INFO, "Distance: %lf", z);
 
     const double D_a = detscat->cam.intrinsics.f / detscat->cam.f_number;
 
@@ -930,7 +928,7 @@ bool detscat_simulation_run(DetScat *detscat, DetScatError *err) {
 
 
     const double dxi = D_a / (M_x - 1);
-    detscat_log(DETSCAT_INFO, "dxi = %lf", dxi);
+    ds_log(DS_INFO, "dxi = %lf", dxi);
     const double deta = D_a / (M_y - 1);
 
     const double dx = lam * z / ((N_x - 1) * dxi); 
@@ -942,7 +940,7 @@ bool detscat_simulation_run(DetScat *detscat, DetScatError *err) {
     const int N_tot = N_x * N_y;
 
     double N_F = (D_a / 2.0) * (D_a / 2.0) / (lam * z);
-    detscat_log(DETSCAT_INFO, "Fresnel Number, N_F = %lf", N_F);
+    ds_log(DS_INFO, "Fresnel Number, N_F = %lf", N_F);
 
 
     double *XI = NULL, *ETA = NULL;
@@ -956,7 +954,7 @@ bool detscat_simulation_run(DetScat *detscat, DetScatError *err) {
     XI = calloc(M_tot, sizeof(double));
     ETA = calloc(M_tot, sizeof(double));
     if (!XI || !ETA) {
-        DETSCAT_SET_ERROR(err, DETSCAT_ERR_MEMORY,
+        DS_SET_ERROR(err, DS_ERR_MEMORY,
                           "Could not allocate memory for aperture mesh");
         exit_code = false;
         goto cleanup;
@@ -967,7 +965,7 @@ bool detscat_simulation_run(DetScat *detscat, DetScatError *err) {
     prod = calloc(3 * M_tot, sizeof(Complex));
     prod_pad = calloc(3 * N_tot, sizeof(Complex));
     if (!E_a || !prod || !prod_pad) {
-        DETSCAT_SET_ERROR(err, DETSCAT_ERR_MEMORY,
+        DS_SET_ERROR(err, DS_ERR_MEMORY,
                           "Could not allocate memory for aperture field");
         exit_code = false;
         goto cleanup;
@@ -979,7 +977,7 @@ bool detscat_simulation_run(DetScat *detscat, DetScatError *err) {
     in = fftw_malloc(sizeof(fftw_complex) * N_tot * 3);
     out = fftw_malloc(sizeof(fftw_complex) * N_tot * 3);
     if (!X || !Y || !I || !in || !out) {
-        DETSCAT_SET_ERROR(err, DETSCAT_ERR_MEMORY,
+        DS_SET_ERROR(err, DS_ERR_MEMORY,
                           "Could not allocate memory for image field");
         exit_code = false;
         goto cleanup;
@@ -987,18 +985,18 @@ bool detscat_simulation_run(DetScat *detscat, DetScatError *err) {
 
 
     // Incident wave
-    double E0 = detscat_model_calculate_field_strength(
+    double E0 = ds_model_calculate_field_strength(
         detscat->cfg.beam_diameter_mm,
         detscat->cfg.pulse_energy_mj,
         detscat->cfg.pulse_width_ns);
 
     ComplexVec2 p_hat = {detscat->cfg.e01_coeff, detscat->cfg.e02_coeff};
-    detscat_math_cplx_vec2_normalize(&p_hat, &p_hat, 
-                                     detscat_math_cplx_vec2_abs(&p_hat));
+    ds_math_cplx_vec2_normalize(&p_hat, &p_hat, 
+                                     ds_math_cplx_vec2_abs(&p_hat));
 
-    double k = 2.0 * M_PI / lam;
+    double k = 2.0 * DS_PI / lam;
 
-    Vec3 k_i = {k, 0, 0};
+    DsVec3 k_i = {k, 0, 0};
 
     // Calculate aperture field 
     #pragma omp parallel for schedule(static)
@@ -1006,23 +1004,22 @@ bool detscat_simulation_run(DetScat *detscat, DetScatError *err) {
         XI[i] = -D_a / 2.0 + (i % M_x) * dxi;
         ETA[i] = -D_a / 2.0 + (i / M_x) * deta;
 
-        Vec3 r_aperture;
-        detscat_camera_c2w(&r_aperture, &(Vec3){XI[i], ETA[i], 0.0}, 
+        DsVec3 r_aperture;
+        ds_camera_c2w(&r_aperture, &(DsVec3){XI[i], ETA[i], 0.0}, 
                            &detscat->cam);
 
-        Vec3 k_s;
-        detscat_math_vec3_normalize(&k_s, &r_aperture,
-                                    detscat_math_vec3_abs(&r_aperture));
-        detscat_math_vec3_scale(&k_s, &k_s, k);
+        DsVec3 k_s;
+        ds_math_v3normalize(&k_s, &r_aperture);
+        ds_math_v3scale(&k_s, &k_s, k);
 
-        double phi = atan2(k_s.z, k_s.y) * 180.0 / M_PI;
-        double theta = acos(k_s.x / k) * 180.0 / M_PI;
+        double phi = atan2(k_s.z, k_s.y) * 180.0 / DS_PI;
+        double theta = acos(k_s.x / k) * 180.0 / DS_PI;
 
         if (i == 0) {
             printf("Sample point\n");
             printf("%lf %lf %lf\n", XI[i], ETA[i], 0.0);
             printf("%lf %lf %lf\n", r_aperture.x, r_aperture.y, r_aperture.z);
-            printf("%lf %lf\n", theta * M_PI / 180.0, phi * M_PI / 180.0);
+            printf("%lf %lf\n", theta * DS_PI / 180.0, phi * DS_PI / 180.0);
         }
 
 
@@ -1034,73 +1031,73 @@ bool detscat_simulation_run(DetScat *detscat, DetScatError *err) {
         // Sum over particles 
         ComplexVec2 E_s = {0};
         for (size_t j = 0; j < detscat->prt.n_particles; ++j) {
-            Vec3 r_particle = detscat->prt.particles[j].position;
+            DsVec3 r_particle = detscat->prt.particles[j].position;
             
-            ComplexMat2 fmatrix = detscat_ddscat_get_fmatrix(
+            ComplexMat2 fmatrix = ds_ddscat_get_fmatrix(
                 detscat->ddscat.fmls[j], phi, theta);
 
-            double rel_phase = detscat_math_vec3_dot(&k_i, &r_particle) - 
-                               detscat_math_vec3_dot(&k_s, &r_particle);
-            Complex exp_rel_phase = detscat_math_cplx_exp(
+            double rel_phase = ds_math_v3dot(&k_i, &r_particle) - 
+                               ds_math_v3dot(&k_s, &r_particle);
+            Complex exp_rel_phase = ds_math_cexp(
                 (Complex){0.0, rel_phase}
             );
 
             ComplexVec2 fp;
-            detscat_math_cplx_mat2_cplx_vec2_mult(&fp, &fmatrix, &p_hat);
-            detscat_math_cplx_vec2_scale(&fp, &fp, exp_rel_phase);
-            detscat_math_cplx_vec2_scale(&fp, &fp, (Complex){E0, 0.0});
-            detscat_math_cplx_vec2_add(&E_s, &E_s, &fp);
+            ds_math_cplx_mat2_cplx_vec2_mult(&fp, &fmatrix, &p_hat);
+            ds_math_cplx_vec2_scale(&fp, &fp, exp_rel_phase);
+            ds_math_cplx_vec2_scale(&fp, &fp, (Complex){E0, 0.0});
+            ds_math_cplx_vec2_add(&E_s, &E_s, &fp);
         }
 
-        double r = detscat_math_vec3_abs(&r_aperture);
-        double glob_phase = detscat_math_vec3_dot(&k_s, &r_aperture);
-        Complex exp_glob_phase = detscat_math_cplx_exp(
+        double r = ds_math_v3norm(&r_aperture);
+        double glob_phase = ds_math_v3dot(&k_s, &r_aperture);
+        Complex exp_glob_phase = ds_math_cexp(
             (Complex){0.0, glob_phase});
-        detscat_math_cplx_vec2_scale(&E_s, &E_s, exp_glob_phase);
-        detscat_math_cplx_vec2_scale(&E_s, &E_s, (Complex){1 / (k * r), 0.0});
+        ds_math_cplx_vec2_scale(&E_s, &E_s, exp_glob_phase);
+        ds_math_cplx_vec2_scale(&E_s, &E_s, (Complex){1 / (k * r), 0.0});
 
         // Rotate to camera frame 
-        double theta_rad = theta * M_PI / 180.0;
-        double phi_rad = phi * M_PI / 180.0;
+        double theta_rad = theta * DS_PI / 180.0;
+        double phi_rad = phi * DS_PI / 180.0;
 
-        Complex wE_s_x = detscat_math_cplx_mult_real(E_s.x, -sin(theta_rad)); 
-        Complex wE_s_y = detscat_math_cplx_add(
-            detscat_math_cplx_mult_real(E_s.x, cos(theta_rad) * cos(phi_rad)),
-            detscat_math_cplx_mult_real(E_s.y, -sin(phi_rad)));
-        Complex wE_s_z = detscat_math_cplx_add(
-            detscat_math_cplx_mult_real(E_s.x, cos(theta_rad) * sin(phi_rad)),
-            detscat_math_cplx_mult_real(E_s.y, cos(phi_rad)));
+        Complex wE_s_x = ds_math_cmul_real(E_s.x, -sin(theta_rad)); 
+        Complex wE_s_y = ds_math_cadd(
+            ds_math_cmul_real(E_s.x, cos(theta_rad) * cos(phi_rad)),
+            ds_math_cmul_real(E_s.y, -sin(phi_rad)));
+        Complex wE_s_z = ds_math_cadd(
+            ds_math_cmul_real(E_s.x, cos(theta_rad) * sin(phi_rad)),
+            ds_math_cmul_real(E_s.y, cos(phi_rad)));
         ComplexVec3 wE_s = {wE_s_x, wE_s_y, wE_s_z};
 
         ComplexVec3 cE_s;
-        detscat_math_mat3_cplx_vec3_mult(&cE_s,
+        ds_math_mat3_cplx_vec3_mult(&cE_s,
                                          &detscat->cam.extrinsics.rotation,
                                          &wE_s);
-        detscat_math_cplx_vec3_add_real(&cE_s, &cE_s,
+        ds_math_cplx_vec3_add_real(&cE_s, &cE_s,
                                         &detscat->cam.extrinsics.translation);
 
 
         
         // Populate aperture fields 
-        if (detscat_pupil(XI[i], ETA[i], D_a / 2.0)) {
+        if (ds_pupil(XI[i], ETA[i], D_a / 2.0)) {
 
             Complex E[3] = {cE_s.x, cE_s.y, cE_s.z};
 
 
-            double qp = M_PI  * (XI[i] * XI[i] + ETA[i] * ETA[i]) /
+            double qp = DS_PI  * (XI[i] * XI[i] + ETA[i] * ETA[i]) /
                         (lam * z);
-            Complex exp_qp = detscat_math_cplx_exp((Complex){0.0, qp});
+            Complex exp_qp = ds_math_cexp((Complex){0.0, qp});
 
             // Lens
-            double lp = - M_PI  * (XI[i] * XI[i] + ETA[i] * ETA[i]) /
+            double lp = - DS_PI  * (XI[i] * XI[i] + ETA[i] * ETA[i]) /
                         (lam * detscat->cam.intrinsics.f);
-            Complex exp_lp = detscat_math_cplx_exp((Complex){0.0, lp});
+            Complex exp_lp = ds_math_cexp((Complex){0.0, lp});
 
             for (size_t kk = 0; kk < 3; ++kk) {
                 size_t idx = i + kk * M_tot;
                 E_a[idx] = E[kk];
-                Complex lprod = detscat_math_cplx_mult(E_a[idx], exp_lp);
-                prod[idx] = detscat_math_cplx_mult(lprod, exp_qp);
+                Complex lprod = ds_math_cmul(E_a[idx], exp_lp);
+                prod[idx] = ds_math_cmul(lprod, exp_qp);
             }
         } else {
             for (size_t kk = 0; kk < 3; ++kk) {
@@ -1156,7 +1153,7 @@ bool detscat_simulation_run(DetScat *detscat, DetScatError *err) {
     fftw_execute(p);
     
     for (int kk = 0; kk < 3; ++kk) {
-        detscat_fftshift2D(out + kk * N_tot, N_x, N_y);
+        ds_fftshift2D(out + kk * N_tot, N_x, N_y);
     }
 
 
@@ -1209,7 +1206,7 @@ cleanup:
 
 
 
-bool detscat_construct_image(DetScat *detscat, DetScatError *err) {
+bool ds_construct_image(DsContext *detscat, DsError *err) {
     assert(detscat);
 
     size_t n = (size_t)(detscat->cam.image.width) * (size_t)(detscat->cam.image.height);
@@ -1235,7 +1232,7 @@ bool detscat_construct_image(DetScat *detscat, DetScatError *err) {
     }
 
     if (!stbi_write_png("output.png", detscat->cam.image.width, detscat->cam.image.height,1, detscat->cam.image.pixels, detscat->cam.image.width)) {
-        DETSCAT_SET_ERROR(err, DETSCAT_ERR_IMAGE,
+        DS_SET_ERROR(err, DS_ERR_IMAGE,
                           "Could not write the particle image.");
         return false;
     }

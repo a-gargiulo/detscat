@@ -1,4 +1,4 @@
-#include "detscat_error.h"
+#include "ds_error.h"
 
 #include "detscat.h"
 
@@ -13,7 +13,7 @@
 // =============================================================================
 // INTERNAL Helpers
 // =============================================================================
-static inline bool ds_status_is_valid(DetScatStatus status) {
+static inline bool ds_status_is_valid(DsStatus status) {
     switch(status) {
 #define X(name, str) case DS_##name:
         DS_STATUS_LIST
@@ -28,8 +28,8 @@ static inline bool ds_status_is_valid(DetScatStatus status) {
 // =============================================================================
 // SHARED API 
 // =============================================================================
-void ds_error_set(DetScatError *err, const char *src, const char *func,
-                  int lineno, DetScatStatus status, const char *fmt, ...) {
+void ds_error_set(DsError *err, const char *src, const char *func,
+                  int lineno, DsStatus status, const char *fmt, ...) {
     if (!err) return;
 
     err->status = ds_status_is_valid(status) ? status : DS_UNKNOWN;
@@ -60,7 +60,7 @@ void ds_error_set(DetScatError *err, const char *src, const char *func,
     }
 }
 
-const char *ds_error_status_to_str(DetScatStatus status) {
+const char *ds_error_status_to_str(DsStatus status) {
     assert(ds_status_is_valid(status));
     switch (status) {
 #define X(name, str) case DS_##name: return str;
@@ -75,8 +75,8 @@ const char *ds_error_status_to_str(DetScatStatus status) {
 // =============================================================================
 // PUBLIC API 
 // =============================================================================
-DetScatError *ds_error_create(void) {
-    DetScatError *err = calloc(1, sizeof(*err));
+DsError *ds_error_create(void) {
+    DsError *err = calloc(1, sizeof(*err));
     if (!err) return NULL;
 
     err->status = DS_OK;
@@ -84,19 +84,19 @@ DetScatError *ds_error_create(void) {
     return err;
 }
 
-void ds_error_destroy(DetScatError **err) {
+void ds_error_destroy(DsError **err) {
     if (!err || !*err) return;
 
     free(*err);
     *err = NULL;
 }
 
-DetScatStatus ds_error_status(const DetScatError *err) {
+DsStatus ds_error_status(const DsError *err) {
     assert(err);
     return err->status;
 }
 
-const char *ds_error_message(const DetScatError *err) {
+const char *ds_error_message(const DsError *err) {
     assert(err);
     return err->message;
 } 

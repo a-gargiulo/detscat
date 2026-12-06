@@ -1,21 +1,21 @@
-#ifndef DETSCAT_ERROR_H
-#define DETSCAT_ERROR_H
+#ifndef DS_ERROR_H
+#define DS_ERROR_H
 
 
 #include "detscat.h"
 
 
-struct DetScatError {
+struct DsError {
     const char *file_name;
     const char *function_name;
     int line_number;
-    DetScatStatus status;
+    DsStatus status;
     char message[256];
 };
 
 
-void ds_error_set(DetScatError *err, const char *src, const char *func,
-                  int lineno, DetScatStatus status, const char *fmt, ...);
+void ds_error_set(DsError *err, const char *src, const char *func,
+                  int lineno, DsStatus status, const char *fmt, ...);
 
 #define DS_SET_ERROR(err, status, fmt, ...)                                    \
     do {                                                                       \
@@ -25,6 +25,6 @@ void ds_error_set(DetScatError *err, const char *src, const char *func,
         }                                                                      \
     } while (0)
 
-const char *ds_error_status_to_str(DetScatStatus status);
+const char *ds_error_status_to_str(DsStatus status);
 
-#endif  // DETSCAT_ERROR_H
+#endif  // DS_ERROR_H

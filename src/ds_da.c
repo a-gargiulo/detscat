@@ -1,4 +1,4 @@
-#include "detscat_da.h"
+#include "ds_da.h"
 
 #include <stddef.h>
 #include <stdlib.h>
@@ -6,16 +6,16 @@
 #include <string.h>
 
 
-static bool detscat_da_grow(DetScatDa *da, size_t min_capacity) {
+static bool ds_da_grow(DsDa *da, size_t min_capacity) {
     if (!da || min_capacity == 0) return false;
-    if (min_capacity > DA_MAX_CAP) return false;
+    if (min_capacity > DS_DA_MAX_CAP) return false;
 
     if (da->capacity >= min_capacity) return true;
 
     size_t new_capacity = da->capacity ? da->capacity : 1;
     while (new_capacity < min_capacity) {
-        if (new_capacity > DA_MAX_CAP / 2) {
-            new_capacity = DA_MAX_CAP;
+        if (new_capacity > DS_DA_MAX_CAP / 2) {
+            new_capacity = DS_DA_MAX_CAP;
             break;
         }
         new_capacity *= 2;
@@ -30,7 +30,7 @@ static bool detscat_da_grow(DetScatDa *da, size_t min_capacity) {
     return true;
 }
 
-bool detscat_da_init(DetScatDa *da, size_t element_size, size_t initial_capacity) {
+bool ds_da_init(DsDa *da, size_t element_size, size_t initial_capacity) {
     if (!da || element_size == 0 || initial_capacity == 0) return false;
 
     da->data = malloc(initial_capacity * element_size);
@@ -48,31 +48,31 @@ bool detscat_da_init(DetScatDa *da, size_t element_size, size_t initial_capacity
     return true;
 }
 
-bool detscat_da_append(DetScatDa *da, const void* value) {
+bool ds_da_append(DsDa *da, const void* value) {
     if (!da || !value) return false;
-    if (!detscat_da_grow(da, da->length + 1)) return false;
+    if (!ds_da_grow(da, da->length + 1)) return false;
     memcpy((unsigned char*)da->data + da->length * da->element_size, value, da->element_size);
     da->length++;
     return true;
 }
 
-void* detscat_da_get(DetScatDa *da, size_t index) {
+void* ds_da_get(DsDa *da, size_t index) {
     if (!da || index >= da->length) return NULL;
     return (unsigned char*)da->data + index * da->element_size;
 }
 
-bool detscat_da_set(DetScatDa *da, size_t index, const void *value) {
+bool ds_da_set(DsDa *da, size_t index, const void *value) {
     if (!da || !value || index >= da->length) return false;
     memcpy((unsigned char*)da->data + index * da->element_size, value, da->element_size);
     return true;
 }
 
-bool detscat_da_reserve(DetScatDa *da, size_t needed_cap) {
+bool ds_da_reserve(DsDa *da, size_t needed_cap) {
     if (!da || needed_cap == 0) return false;
-    return detscat_da_grow(da, needed_cap);
+    return ds_da_grow(da, needed_cap);
 }
 
-void detscat_da_free(DetScatDa *da) {
+void ds_da_free(DsDa *da) {
     if (!da) return;
     free(da->data);
     da->data = NULL;

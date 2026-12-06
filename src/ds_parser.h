@@ -1,41 +1,41 @@
-#ifndef DETSCAT_PARSER_H
-#define DETSCAT_PARSER_H
+#ifndef DS_PARSER_H
+#define DS_PARSER_H
 
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
 
-#include "detscat_cfg.h"
-#include "detscat_ddscat.h"
-#include "detscat_prt.h"
-#include "detscat_str.h"
+#include "ds_cfg.h"
+#include "ds_ddscat.h"
+#include "ds_prt.h"
+#include "ds_str.h"
 
 
 
 /* ==========================================================================
  * Type-specific parser signatures 
  * ========================================================================== */
-#define DETSCAT_CFG_MAGIC 0x43464778  // CFGx
-#define DETSCAT_PRT_MAGIC 0x50525478  // PRTx
-#define DETSCAT_PAR_MAGIC 0x50415278  // PARx
-#define DETSCAT_FML_MAGIC 0x464D4C78  // FMLx
+#define DS_CFG_MAGIC 0x43464778  // CFGx
+#define DS_PRT_MAGIC 0x50525478  // PRTx
+#define DS_PAR_MAGIC 0x50415278  // PARx
+#define DS_FML_MAGIC 0x464D4C78  // FMLx
 
 
 /* ==========================================================================
  * Parser types 
  * ========================================================================== */
-#define DETSCAT_PARSER_TYPE_LIST \
+#define DS_PARSER_TYPE_LIST \
     X(CFG, "CFG parser type")    \
     X(PRT, "PRT parser type")    \
     X(PAR, "PAR parser type")    \
     X(FML, "FML parser type")
 
 typedef enum {
-#define X(name, str) DETSCAT_##name,
-    DETSCAT_PARSER_TYPE_LIST
+#define X(name, str) DS_PARSER_##name,
+    DS_PARSER_TYPE_LIST
 #undef X
-    DETSCAT_PARSER_TYPE_COUNT
-} DetScatParserType;
+    DS_PARSER_TYPE_COUNT
+} DsParserType;
 
 
 
@@ -43,23 +43,23 @@ typedef enum {
  * Parser status codes 
  * ========================================================================== */
 typedef enum {
-    DETSCAT_PARSER_OK = 0,
-    DETSCAT_PARSER_EOF,
-    DETSCAT_PARSER_ERR_INVALID_ARG,
-    DETSCAT_PARSER_ERR_CONTEXT,
-    DETSCAT_PARSER_ERR_FILE,
-    DETSCAT_PARSER_ERR_FORMAT,
-    DETSCAT_PARSER_ERR_MEMORY,
-    DETSCAT_PARSER_ERR_OVERFLOW,
-    DETSCAT_PARSER_ERR_RANGE,
-    DETSCAT_PARSER_ERR_STREAM,
-    DETSCAT_PARSER_ERR_SYNTAX,
-    DETSCAT_PARSER_ERR_TYPE,
-    DETSCAT_PARSER_ERR_UNDERFLOW,
-    DETSCAT_PARSER_ERR_UNKNOWN_KEY,
-    DETSCAT_PARSER_ERR_UNKNOWN,
-    DETSCAT_PARSER_STATUS_COUNT
-} DetScatParserStatus;
+    DS_PARSER_OK = 0,
+    DS_PARSER_EOF,
+    DS_PARSER_ERR_INVALID_ARG,
+    DS_PARSER_ERR_CONTEXT,
+    DS_PARSER_ERR_FILE,
+    DS_PARSER_ERR_FORMAT,
+    DS_PARSER_ERR_MEMORY,
+    DS_PARSER_ERR_OVERFLOW,
+    DS_PARSER_ERR_RANGE,
+    DS_PARSER_ERR_STREAM,
+    DS_PARSER_ERR_SYNTAX,
+    DS_PARSER_ERR_TYPE,
+    DS_PARSER_ERR_UNDERFLOW,
+    DS_PARSER_ERR_UNKNOWN_KEY,
+    DS_PARSER_ERR_UNKNOWN,
+    DS_PARSER_STATUS_COUNT
+} DsParserStatus;
 
 
 
@@ -67,33 +67,33 @@ typedef enum {
  * Type-specific parser states 
  * ========================================================================== */
 typedef enum {
-    PRT_STATE_INITIAL = 0,
-    PRT_STATE_WAIT_SECTION,
-    PRT_STATE_PARSE_TYPES_META,
-    PRT_STATE_PARSE_TYPES_DEF,
-    PRT_STATE_PARSE_PARTICLES_META,
-    PRT_STATE_PARSE_PARTICLES_DEF,
-    PRT_STATE_ERROR
-} DetScatParserPrtState;
+    DS_PRT_STATE_INITIAL = 0,
+    DS_PRT_STATE_WAIT_SECTION,
+    DS_PRT_STATE_PARSE_TYPES_META,
+    DS_PRT_STATE_PARSE_TYPES_DEF,
+    DS_PRT_STATE_PARSE_PARTICLES_META,
+    DS_PRT_STATE_PARSE_PARTICLES_DEF,
+    DS_PRT_STATE_ERROR
+} DsParserPrtState;
 
 typedef enum {
-    PAR_STATE_INITIAL = 0,
-    PAR_STATE_PARSE_COMPONENTS,
-    PAR_STATE_PARSE_SCAT_PLANES,
-    PAR_STATE_PARSE_ORIENTATIONS,
-    PAR_STATE_PARSE_WAVELENGTHS,
-    PAR_STATE_PARSE_RADII
-} DetScatParserParState;
+    DS_PAR_STATE_INITIAL = 0,
+    DS_PAR_STATE_PARSE_COMPONENTS,
+    DS_PAR_STATE_PARSE_SCAT_PLANES,
+    DS_PAR_STATE_PARSE_ORIENTATIONS,
+    DS_PAR_STATE_PARSE_WAVELENGTHS,
+    DS_PAR_STATE_PARSE_RADII
+} DsParserParState;
 
 typedef enum {
-    FML_STATE_INITIAL = 0,
-    FML_STATE_FIND_HEADER,
-    FML_STATE_ALLOC_FMATS,
-    FML_STATE_ALLOC_SCAT_PLANE,
-    FML_STATE_READ_VALUES,
-    FML_STATE_NEXT_SCAT_PLANE,
-    FML_STATE_DONE
-} DetScatParserFmlState;
+    DS_FML_STATE_INITIAL = 0,
+    DS_FML_STATE_FIND_HEADER,
+    DS_FML_STATE_ALLOC_FMATS,
+    DS_FML_STATE_ALLOC_SCAT_PLANE,
+    DS_FML_STATE_READ_VALUES,
+    DS_FML_STATE_NEXT_SCAT_PLANE,
+    DS_FML_STATE_DONE
+} DsParserFmlState;
 
 
 
@@ -102,43 +102,43 @@ typedef enum {
  * ========================================================================== */
 typedef struct {
     uint32_t magic;
-    DetScatConfig *cfg;
-} DetScatParserCfgContext;
+    DsConfig *cfg;
+} DsParserCfgContext;
 
 typedef struct {
     uint32_t magic;
-    DetScatPrt *prt;
-    DetScatParserPrtState state;
+    DsPrt *prt;
+    DsParserPrtState state;
     size_t types_allocated;
     size_t particles_allocated;
     bool particles_parsed;
     bool types_parsed;
-} DetScatParserPrtContext;
+} DsParserPrtContext;
 
 typedef struct {
     uint32_t magic;
-    DetScatDdscatParams *par;
-    DetScatParserParState state;
-    DetScatDdscatSamplingParams beta_params;
-    DetScatDdscatSamplingParams theta_params;
-    DetScatDdscatSamplingParams phi_params;
-    DetScatDdscatSamplingParams radius_params;
-    DetScatDdscatSamplingParams wavelength_params;
+    DsDdscatParams *par;
+    DsParserParState state;
+    DsDdscatSamplingParams beta_params;
+    DsDdscatSamplingParams theta_params;
+    DsDdscatSamplingParams phi_params;
+    DsDdscatSamplingParams radius_params;
+    DsDdscatSamplingParams wavelength_params;
     size_t angles_parsed;
     size_t components_allocated;
     size_t scat_planes_parsed;
-} DetScatParserParContext;
+} DsParserParContext;
 
 typedef struct {
     uint32_t magic;
-    DetScatDdscatFml *fml;
-    DetScatDdscatParams *par;
-    DetScatParserFmlState state;
+    DsDdscatFml *fml;
+    DsDdscatParams *par;
+    DsParserFmlState state;
     size_t current_plane;
     size_t current_theta;
     size_t matrices_allocated;
     bool data_header_found;
-} DetScatParserFmlContext;
+} DsParserFmlContext;
 
 
 
@@ -148,13 +148,13 @@ typedef struct {
 typedef struct {
     FILE *stream;
     void *context;
-    Str current_line;
+    DsStr current_line;
     int line_number;
-    DetScatParserStatus status;
-    DetScatParserType type;
+    DsParserStatus status;
+    DsParserType type;
     bool eof;
     char error_message[256];
-} DetScatParser;
+} DsParser;
 
 
 
@@ -165,36 +165,36 @@ typedef struct {
 /* --------------------------------------------------------------------------
  * Lifecycle management
  * -------------------------------------------------------------------------- */
-DetScatParser *detscat_parser_create(DetScatParserType type);
-bool detscat_parser_init(DetScatParser *parser, const char *file_path,
+DsParser *ds_parser_create(DsParserType type);
+bool ds_parser_init(DsParser *parser, const char *file_path,
                          void *ctx);
-void detscat_parser_destroy(DetScatParser **parser);
+void ds_parser_destroy(DsParser **parser);
 
 /* --------------------------------------------------------------------------
  * Core operation
  * -------------------------------------------------------------------------- */
-bool detscat_parser_next_line(DetScatParser *parser);
-bool detscat_parser_parse_line(DetScatParser *parser);
+bool ds_parser_next_line(DsParser *parser);
+bool ds_parser_parse_line(DsParser *parser);
 
 /* --------------------------------------------------------------------------
  * Validation / finalization
  * -------------------------------------------------------------------------- */
-bool detscat_parser_check_final_state_prt(DetScatParser *parser,
+bool ds_parser_check_final_state_prt(DsParser *parser,
                                           const char *file_path, void *ctx);
 
-bool detscat_parser_check_final_state_par(DetScatParser *parser,
+bool ds_parser_check_final_state_par(DsParser *parser,
                                           const char *file_path, void *ctx);
 
 /* --------------------------------------------------------------------------
  * Utilities
  * -------------------------------------------------------------------------- */
-const char *detscat_parser_type_repr(DetScatParserType type);
+const char *ds_parser_type_repr(DsParserType type);
 
-#define PARSER_SET_ERROR(parser, sts, fmt, ...)                            \
+#define DS_PARSER_SET_ERROR(parser, sts, fmt, ...)                            \
     do {                                                                   \
         (parser)->status = (sts);                                          \
         snprintf((parser)->error_message, sizeof((parser)->error_message), \
                  fmt, ##__VA_ARGS__);                                      \
     } while (0)
 
-#endif  // DETSCAT_PARSER_H
+#endif  // DS_PARSER_H

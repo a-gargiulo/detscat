@@ -1,8 +1,8 @@
-#include "detscat_log.h"
+#include "ds_log.h"
 
 #include "detscat.h"
 
-#include "detscat_error.h"
+#include "ds_error.h"
 
 #include <assert.h>
 #include <omp.h>
@@ -19,7 +19,7 @@ static int log_lock_initialized = 0;
 // =============================================================================
 // INTERNAL Helpers
 // =============================================================================
-static inline bool ds_log_level_is_valid(DetScatLogLevel level) {
+static inline bool ds_log_level_is_valid(DsLogLevel level) {
     switch(level) {
 #define X(name) case DS_##name:
         DS_LOG_LEVEL_LIST
@@ -96,7 +96,7 @@ void ds_log_destroy_lock(void) {
 // =============================================================================
 // PUBLIC API
 // =============================================================================
-void ds_log(DetScatLogLevel level, const char *fmt, ...) {
+void ds_log(DsLogLevel level, const char *fmt, ...) {
     char prefix[32];
     ds_log_prefix(prefix, sizeof(prefix), level);
 
@@ -106,7 +106,7 @@ void ds_log(DetScatLogLevel level, const char *fmt, ...) {
     va_end(args);
 }
 
-void ds_log_error(const DetScatError *err) {
+void ds_log_error(const DsError *err) {
     if (!err) return;
 
     omp_set_lock(&log_lock);
