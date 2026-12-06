@@ -12,7 +12,6 @@
 #include "ds_transform.h"
 #include "ds_model.h"
 
-#define STB_IMAGE_WRITE_IMPLEMENTATION
 #include "stb_image_write.h"
 #include "fftw3.h"
 
