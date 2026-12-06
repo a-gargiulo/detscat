@@ -1,5 +1,5 @@
 build/
 lib/
 .clang-format
-docs/html/
-docs/latex/
+docs/
+CLAUDE.md
