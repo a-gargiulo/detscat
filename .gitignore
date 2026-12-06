@@ -3,3 +3,4 @@ lib/
 .clang-format
 docs/
 CLAUDE.md
+data/
