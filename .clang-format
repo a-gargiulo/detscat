@@ -1,0 +1,37 @@
+# detscat code style: Google style adapted to plain C.
+# Apply with: clang-format -i src/*.c src/*.h include/*.h
+---
+Language: Cpp            # clang-format formats C as Cpp
+BasedOnStyle: Google
+
+# Layout
+ColumnLimit: 80
+IndentWidth: 4
+ContinuationIndentWidth: 4
+UseTab: Never
+MaxEmptyLinesToKeep: 1
+
+# C style: 'double *p', not 'double* p'
+DerivePointerAlignment: false
+PointerAlignment: Right
+
+# Braces and short statements
+BreakBeforeBraces: Attach
+AllowShortFunctionsOnASingleLine: Empty
+AllowShortIfStatementsOnASingleLine: Never
+AllowShortLoopsOnASingleLine: false
+AllowShortBlocksOnASingleLine: Never
+AllowShortCaseLabelsOnASingleLine: false
+
+# Keep include order as written: <complex.h> must come before <fftw3.h>
+SortIncludes: Never
+IncludeBlocks: Preserve
+
+# Preprocessor and macros
+IndentPPDirectives: None
+AlignEscapedNewlines: Left
+
+# Comments: rewrap to the column limit, but leave Doxygen tags intact
+ReflowComments: true
+SpacesBeforeTrailingComments: 2
+...
