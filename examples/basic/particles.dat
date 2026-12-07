@@ -2,7 +2,7 @@ $(StartTypes)
 # Number of particle types
 1
 # sphere        /Users/galdo/Downloads/ddscat/examples_exp/ELLIPSOID/
-sphere        ../../ddscat/sphere/
+sphere        ../data/spheres/
 $(EndTypes)
 $(StartParticles)
 # Number of particles
