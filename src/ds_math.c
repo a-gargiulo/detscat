@@ -7,6 +7,7 @@
 #include <string.h>
 
 #include "detscat.h"
+#include "ds_base.h"
 
 
 

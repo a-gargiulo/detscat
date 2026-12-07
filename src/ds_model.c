@@ -1,5 +1,6 @@
 #include "ds_model.h"
 
+#include "ds_base.h"
 #include "ds_const.h"
 
 #include <math.h>

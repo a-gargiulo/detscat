@@ -1,8 +1,6 @@
 #ifndef DS_CONST_H
 #define DS_CONST_H
 
-#include "ds_base.h"
-
 static const double DS_CONST_MM2M = 0.001;
 static const double DS_CONST_NM2M = 1e-9;
 static const double DS_CONST_UM2M = 1e-6;

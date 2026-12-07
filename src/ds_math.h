@@ -1,8 +1,6 @@
 #ifndef DS_MATH_H
 #define DS_MATH_H
 
-#include "ds_base.h"
-
 #include <stdbool.h>
 #include <stddef.h>
 

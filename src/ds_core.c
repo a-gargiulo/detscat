@@ -1,5 +1,6 @@
 #include "detscat.h"
 
+#include "ds_base.h"  /* DS_PI; also enforces the 64-bit platform check */
 #include "ds_const.h"
 #include "ds_camera.h"
 #include "ds_cfg.h"
