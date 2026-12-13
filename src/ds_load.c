@@ -84,7 +84,7 @@ static bool ds_extract_ddscat_cases_from_par(DsDdscatParams *par, DsError *err) 
                 par->cases[c].orientation.beta = par->orientations[k].beta;
                 par->cases[c].orientation.theta = par->orientations[k].theta;
                 par->cases[c].orientation.phi = par->orientations[k].phi;
-                ds_math_vec3_angles_to_orientation(
+                ds_vec3_angles_to_orientation(
                     par->cases[c].orientation.theta,
                     par->cases[c].orientation.beta,
                     par->cases[c].orientation.phi,

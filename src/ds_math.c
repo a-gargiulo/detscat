@@ -14,7 +14,7 @@
 // =============================================================================
 // VEC3
 // =============================================================================
-double ds_math_v3norm(const DsVec3 *v) {
+double ds_vec3_norm(const DsVec3 *v) {
     assert(v);
 
     double scale = 0.0;  // largest absolute value encountered
@@ -38,13 +38,13 @@ double ds_math_v3norm(const DsVec3 *v) {
     return scale * sqrt(ssq);
 }
 
-double ds_math_v3dot(const DsVec3 *v1, const DsVec3 *v2) {
+double ds_vec3_dot(const DsVec3 *v1, const DsVec3 *v2) {
     assert(v1 && v2);
 
     return v1->x * v2->x + v1->y * v2->y + v1->z * v2->z;
 }
 
-void ds_math_v3cross(DsVec3 *out, const DsVec3 *v1, const DsVec3 *v2) {
+void ds_vec3_cross(DsVec3 *out, const DsVec3 *v1, const DsVec3 *v2) {
     assert(out && v1 && v2);
 
     out->x = v1->y * v2->z - v2->y * v1->z;
@@ -52,7 +52,7 @@ void ds_math_v3cross(DsVec3 *out, const DsVec3 *v1, const DsVec3 *v2) {
     out->z = v1->x * v2->y - v1->y * v2->x;
 }
 
-void ds_math_v3add(DsVec3 *out, const DsVec3 *v1, const DsVec3 *v2) {
+void ds_vec3_add(DsVec3 *out, const DsVec3 *v1, const DsVec3 *v2) {
     assert(out && v1 && v2);
 
     out->x = v1->x + v2->x;
@@ -60,7 +60,7 @@ void ds_math_v3add(DsVec3 *out, const DsVec3 *v1, const DsVec3 *v2) {
     out->z = v1->z + v2->z;
 }
 
-void ds_math_v3sub(DsVec3 *out, const DsVec3 *v1, const DsVec3 *v2) {
+void ds_vec3_sub(DsVec3 *out, const DsVec3 *v1, const DsVec3 *v2) {
     assert(out && v1 && v2);
 
     out->x = v1->x - v2->x;
@@ -68,7 +68,7 @@ void ds_math_v3sub(DsVec3 *out, const DsVec3 *v1, const DsVec3 *v2) {
     out->z = v1->z - v2->z;
 }
 
-void ds_math_v3mul_el(DsVec3 *out, const DsVec3* v1, const DsVec3 *v2) {
+void ds_vec3_mul_el(DsVec3 *out, const DsVec3* v1, const DsVec3 *v2) {
     assert(out && v1 && v2);
 
     out->x = v1->x * v2->x;
@@ -76,7 +76,7 @@ void ds_math_v3mul_el(DsVec3 *out, const DsVec3* v1, const DsVec3 *v2) {
     out->z = v1->z * v2->x;
 }
 
-void ds_math_v3div_el(DsVec3 *out, const DsVec3* v1, const DsVec3 *v2) {
+void ds_vec3_div_el(DsVec3 *out, const DsVec3* v1, const DsVec3 *v2) {
     assert(out && v1 && v2);
     assert(fabs(v2->x) > 1e-12 && fabs(v2->y) > 1e-12 && fabs(v2->z) > 1e-12);
 
@@ -85,7 +85,7 @@ void ds_math_v3div_el(DsVec3 *out, const DsVec3* v1, const DsVec3 *v2) {
     out->z = v1->z / v2->z;
 }
 
-void ds_math_v3scale(DsVec3 *out, const DsVec3 *v, double s) {
+void ds_vec3_scale(DsVec3 *out, const DsVec3 *v, double s) {
     assert(out && v);
 
     out->x = v->x * s;
@@ -93,10 +93,10 @@ void ds_math_v3scale(DsVec3 *out, const DsVec3 *v, double s) {
     out->z = v->z * s;
 }
 
-void ds_math_v3normalize(DsVec3 *out, const DsVec3 *v) {
+void ds_vec3_normalize(DsVec3 *out, const DsVec3 *v) {
     assert(out && v);
 
-    double len = ds_math_v3norm(v);
+    double len = ds_vec3_norm(v);
     assert(len > 1e-12);
 
     out->x = v->x / len;
@@ -104,7 +104,7 @@ void ds_math_v3normalize(DsVec3 *out, const DsVec3 *v) {
     out->z = v->z / len;
 }
 
-void ds_math_v3centroid(DsVec3 *out, const void *varr, size_t n, size_t stride,
+void ds_vec3_centroid(DsVec3 *out, const void *varr, size_t n, size_t stride,
                         size_t pos_offset) {
     assert(out && varr);
     assert(n > 0);
@@ -126,11 +126,11 @@ void ds_math_v3centroid(DsVec3 *out, const void *varr, size_t n, size_t stride,
     out->z *= inv_n;
 }
 
-void ds_math_v3perp_ref(DsVec3 *out, const DsVec3 *dir) {
+void ds_vec3_perp_ref(DsVec3 *out, const DsVec3 *dir) {
     assert(out && dir);
 
     DsVec3 n;
-    ds_math_v3normalize(&n, dir);
+    ds_vec3_normalize(&n, dir);
 
     DsVec3 ref; 
     if (fabs(n.x) <= fabs(n.y) && fabs(n.x) <= fabs(n.z)) {
@@ -142,43 +142,43 @@ void ds_math_v3perp_ref(DsVec3 *out, const DsVec3 *dir) {
     }
 
     DsVec3 proj;
-    ds_math_v3scale(&proj, &n, ds_math_v3dot(&ref, &n));
-    ds_math_v3sub(&ref, &ref, &proj);
+    ds_vec3_scale(&proj, &n, ds_vec3_dot(&ref, &n));
+    ds_vec3_sub(&ref, &ref, &proj);
 
-    ds_math_v3normalize(out, &ref);
+    ds_vec3_normalize(out, &ref);
 }
 
-void ds_math_v3basis_from_dir(DsVec3 *out_x, DsVec3 *out_y, DsVec3 *out_z,
+void ds_vec3_basis_from_dir(DsVec3 *out_x, DsVec3 *out_y, DsVec3 *out_z,
                               const DsVec3 *dir, const DsVec3 *ref_vec,
                               DsAxis primary_axis) {
     assert(dir && out_x && out_y && out_z);
 
     DsVec3 primary;
-    ds_math_v3normalize(&primary, dir);
+    ds_vec3_normalize(&primary, dir);
 
     DsVec3 secondary;
     if (ref_vec) {
         secondary = *ref_vec;
 
         DsVec3 proj;
-        double dot = ds_math_v3dot(&secondary, &primary);
-        ds_math_v3scale(&proj, &primary, dot);
-        ds_math_v3sub(&secondary, &secondary, &proj);
+        double dot = ds_vec3_dot(&secondary, &primary);
+        ds_vec3_scale(&proj, &primary, dot);
+        ds_vec3_sub(&secondary, &secondary, &proj);
 
-        double sec_mag = ds_math_v3norm(&secondary);
+        double sec_mag = ds_vec3_norm(&secondary);
         if (sec_mag < 1e-12) {
-            ds_math_v3perp_ref(&secondary, &primary);
+            ds_vec3_perp_ref(&secondary, &primary);
         } else {
-            ds_math_v3normalize(&secondary, &secondary);
+            ds_vec3_normalize(&secondary, &secondary);
         }
     } else {
-        ds_math_v3perp_ref(&secondary, &primary);
+        ds_vec3_perp_ref(&secondary, &primary);
     }
 
     DsVec3 tertiary;
-    ds_math_v3cross(&tertiary, &primary, &secondary);
-    assert(ds_math_v3norm(&tertiary) > 1e-12);
-    ds_math_v3normalize(&tertiary, &tertiary);
+    ds_vec3_cross(&tertiary, &primary, &secondary);
+    assert(ds_vec3_norm(&tertiary) > 1e-12);
+    ds_vec3_normalize(&tertiary, &tertiary);
 
     switch(primary_axis) {
         case DS_AXIS_X:
@@ -201,7 +201,7 @@ void ds_math_v3basis_from_dir(DsVec3 *out_x, DsVec3 *out_y, DsVec3 *out_z,
 
         case DS_AXIS_CAMERA:
             *out_x = tertiary;
-            ds_math_v3scale(out_x, out_x, -1.0);
+            ds_vec3_scale(out_x, out_x, -1.0);
             *out_y = secondary;
             *out_z = primary;
             break;
@@ -366,7 +366,7 @@ void ds_cmat2_mul_cvec2(DsCVec2 *out, const DsCMat2 *m, const DsCVec2 *v) {
 
 
 
-void ds_math_vec3_orientation_to_angles(const DsVec3 *v1, const DsVec3 *v2,
+void ds_vec3_orientation_to_angles(const DsVec3 *v1, const DsVec3 *v2,
                                              double *theta, double *beta,
                                              double *phi) {
     assert(v1 && v2 && theta && beta && phi);
@@ -382,22 +382,22 @@ void ds_math_vec3_orientation_to_angles(const DsVec3 *v1, const DsVec3 *v2,
         v2_ref = (DsVec3){0.0, 1.0, 0.0};
     } else {
         DsVec3 tmp;
-        ds_math_v3scale(&tmp, v1, ds_math_v3dot(v1, &x_ref));
-        ds_math_v3sub(&v2_ref, &tmp, &x_ref);
-        ds_math_v3normalize(&v2_ref, &v2_ref);
+        ds_vec3_scale(&tmp, v1, ds_vec3_dot(v1, &x_ref));
+        ds_vec3_sub(&v2_ref, &tmp, &x_ref);
+        ds_vec3_normalize(&v2_ref, &v2_ref);
     }
 
     // v3_ref
     DsVec3 v3_ref;
-    ds_math_v3cross(&v3_ref, v1, &v2_ref);
-    ds_math_v3normalize(&v3_ref, &v3_ref);
+    ds_vec3_cross(&v3_ref, v1, &v2_ref);
+    ds_vec3_normalize(&v3_ref, &v3_ref);
 
     *beta = atan2(
-        ds_math_v3dot(v2, &v3_ref),
-        ds_math_v3dot(v2, &v2_ref)) * 180.0 / DS_PI;
+        ds_vec3_dot(v2, &v3_ref),
+        ds_vec3_dot(v2, &v2_ref)) * 180.0 / DS_PI;
 }
 
-void ds_math_vec3_angles_to_orientation(double theta, double beta,
+void ds_vec3_angles_to_orientation(double theta, double beta,
                                              double phi, DsVec3 *v1, DsVec3 *v2) {
 
     double ct = cos(theta * DS_PI / 180.0), st = sin(theta * DS_PI / 180.0); 
@@ -414,7 +414,7 @@ void ds_math_vec3_angles_to_orientation(double theta, double beta,
 }
 
 
-double ds_math_vec3_diff(const DsVec3* v1, const DsVec3* v2) {
+double ds_vec3_diff(const DsVec3* v1, const DsVec3* v2) {
     double dx = v1->x - v2->x;
     double dy = v1->y - v2->y;
     double dz = v1->z - v2->z;
@@ -428,7 +428,7 @@ double ds_math_vec3_diff(const DsVec3* v1, const DsVec3* v2) {
 
 
 
-void ds_math_mat3_transpose(DsMat3 *transpose, const DsMat3 *m) {
+void ds_mat3_transpose(DsMat3 *transpose, const DsMat3 *m) {
     assert(transpose && m);
 
     transpose->m11 = m->m11;
@@ -444,7 +444,7 @@ void ds_math_mat3_transpose(DsMat3 *transpose, const DsMat3 *m) {
     transpose->m33 = m->m33;
 }
 
-void ds_math_mat3_vec3_mult(DsVec3 *vout, const DsMat3 *m, const DsVec3 *v) {
+void ds_mat3_mul_vec3(DsVec3 *vout, const DsMat3 *m, const DsVec3 *v) {
     assert(vout && m && v);
 
     double t1, t2, t3;
@@ -464,7 +464,7 @@ void ds_mat3_mul_cvec3(DsCVec3 *out, const DsMat3 *m, const DsCVec3 *v) {
                      m->m31 * v->x + m->m32 * v->y + m->m33 * v->z};
 }
 
-void ds_math_mat3_mat3_mult(DsMat3 *mout, const DsMat3 *m1, const DsMat3 *m2) {
+void ds_mat3_mul(DsMat3 *mout, const DsMat3 *m1, const DsMat3 *m2) {
     assert(mout && m1 && m2);
 
     double t1, t2, t3, t4, t5, t6, t7, t8, t9;
@@ -483,7 +483,7 @@ void ds_math_mat3_mat3_mult(DsMat3 *mout, const DsMat3 *m1, const DsMat3 *m2) {
 }
 
 
-void ds_math_mat3_basis_to_rotmat(DsMat3 *mout, const DsVec3 *x, const DsVec3 *y, const DsVec3 *z) {
+void ds_mat3_from_rows(DsMat3 *mout, const DsVec3 *x, const DsVec3 *y, const DsVec3 *z) {
     assert(mout && x && y && z);
 
     *mout = (DsMat3){x->x, x->y, x->z, 

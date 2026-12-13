@@ -10,18 +10,18 @@ void ds_prt_transform(DsPrtParticle *particles, size_t n,
     for (size_t i = 0; i < n; ++i) {
         // Transform positions 
         DsVec3 tmp;
-        ds_math_mat3_vec3_mult(&tmp, rotmat, &particles[i].position);
-        ds_math_v3add(&particles[i].position, &tmp, origin);
+        ds_mat3_mul_vec3(&tmp, rotmat, &particles[i].position);
+        ds_vec3_add(&particles[i].position, &tmp, origin);
 
         // Transform orientation 
-        ds_math_mat3_vec3_mult(&particles[i].orientation.a1, rotmat, &particles[i].orientation.a1);
-        ds_math_v3normalize(&particles[i].orientation.a1, &particles[i].orientation.a1);
+        ds_mat3_mul_vec3(&particles[i].orientation.a1, rotmat, &particles[i].orientation.a1);
+        ds_vec3_normalize(&particles[i].orientation.a1, &particles[i].orientation.a1);
 
-        ds_math_mat3_vec3_mult(&particles[i].orientation.a2, rotmat, &particles[i].orientation.a2);
-        ds_math_v3normalize(&particles[i].orientation.a2, &particles[i].orientation.a2);
+        ds_mat3_mul_vec3(&particles[i].orientation.a2, rotmat, &particles[i].orientation.a2);
+        ds_vec3_normalize(&particles[i].orientation.a2, &particles[i].orientation.a2);
 
         // Angles
-        ds_math_vec3_orientation_to_angles(
+        ds_vec3_orientation_to_angles(
             &particles[i].orientation.a1,
             &particles[i].orientation.a2,
             &particles[i].orientation.theta,

@@ -350,7 +350,7 @@ bool ds_load_data(DsContext *detscat, DsError *err) {
     if (!ds_prt_load(prt_file_path, &detscat->prt, err)) goto cleanup;
 
     DsVec3 centroid;
-    ds_math_v3centroid(&centroid,
+    ds_vec3_centroid(&centroid,
                                detscat->prt.particles,
                                detscat->prt.n_particles,
                                sizeof(DsPrtParticle),
@@ -375,15 +375,15 @@ bool ds_load_data(DsContext *detscat, DsError *err) {
 
 
     DsVec3 xprime, yprime, zprime;
-    ds_math_v3basis_from_dir(&xprime, &yprime, &zprime,
+    ds_vec3_basis_from_dir(&xprime, &yprime, &zprime,
                              &detscat->cfg.light_source_direction,
                              &(DsVec3){0, 1, 0},
                              DS_AXIS_X);
 
-    ds_math_mat3_basis_to_rotmat(&detscat->transform.rotation, 
+    ds_mat3_from_rows(&detscat->transform.rotation, 
                                       &xprime, &yprime, &zprime);
-    ds_math_mat3_vec3_mult(&detscat->transform.translation, &detscat->transform.rotation, &centroid);
-    ds_math_v3scale(&detscat->transform.translation, &detscat->transform.translation, -1);
+    ds_mat3_mul_vec3(&detscat->transform.translation, &detscat->transform.rotation, &centroid);
+    ds_vec3_scale(&detscat->transform.translation, &detscat->transform.translation, -1);
 
     ds_prt_transform(detscat->prt.particles,
                           detscat->prt.n_particles,
@@ -400,11 +400,11 @@ bool ds_load_data(DsContext *detscat, DsError *err) {
         fprintf(fb, "%lf %lf %lf\n", tunnel_basis[i].x, tunnel_basis[i].y, tunnel_basis[i].z);
     }
     DsMat3 test_rotmat;
-    ds_math_mat3_transpose(&test_rotmat, &detscat->transform.rotation);
+    ds_mat3_transpose(&test_rotmat, &detscat->transform.rotation);
     for (size_t i = 0; i < 3; ++i) {
-        // ds_math_v3sub(&world_basis[i], &tunnel_basis[i], &detscat->transform.translation)
-        ds_math_mat3_vec3_mult(&world_basis[i], &test_rotmat, &tunnel_basis[i]);
-        ds_math_v3normalize(&world_basis[i], &world_basis[i]);
+        // ds_vec3_sub(&world_basis[i], &tunnel_basis[i], &detscat->transform.translation)
+        ds_mat3_mul_vec3(&world_basis[i], &test_rotmat, &tunnel_basis[i]);
+        ds_vec3_normalize(&world_basis[i], &world_basis[i]);
         fprintf(fb, "%lf %lf %lf\n", world_basis[i].x, world_basis[i].y, world_basis[i].z);
     }
     fprintf(fb, "%lf %lf %lf\n%lf %lf %lf\n%lf %lf %lf\n",
@@ -492,10 +492,10 @@ bool ds_load_data(DsContext *detscat, DsError *err) {
             detscat->prt.particles[i].eff_radius_um -
             detscat->ddscat.pars[idx].cases[nearest_idx].radius) / 
             detscat->ddscat.pars[idx].cases[nearest_idx].radius;
-        double delta_a1 = 100.0 * ds_math_vec3_diff(
+        double delta_a1 = 100.0 * ds_vec3_diff(
             &detscat->prt.particles[i].orientation.a1,
             &detscat->ddscat.pars[idx].cases[nearest_idx].orientation.a1);  
-        double delta_a2 = 100.0 * ds_math_vec3_diff(
+        double delta_a2 = 100.0 * ds_vec3_diff(
             &detscat->prt.particles[i].orientation.a2,
             &detscat->ddscat.pars[idx].cases[nearest_idx].orientation.a2);  
 
@@ -755,8 +755,8 @@ void ds_print_ddscat(const DsContext *detscat) {
   //     double E0 = sqrt(2 * Ep / taup / A / DS_CONST_C_M_S / DS_CONST_EPS0_F_M);
 
   //     DsVec3 cam_center;
-  //     ds_math_mat3_vec3_mult(&cam_center, &detscat->transform.rotation, &detscat->cfg.camera_center_position_m);
-  //     ds_math_v3add(&cam_center, &cam_center, &detscat->transform.translation);
+  //     ds_mat3_mul_vec3(&cam_center, &detscat->transform.rotation, &detscat->cfg.camera_center_position_m);
+  //     ds_vec3_add(&cam_center, &cam_center, &detscat->transform.translation);
 
   //     #pragma omp parallel for schedule(static)
   //     for (int v = 0; v < detscat->cam.image.height; ++v) {
@@ -774,8 +774,8 @@ void ds_print_ddscat(const DsContext *detscat) {
 
   //             // Rotate to world frame
   //             DsVec3 d_world;
-  //             ds_math_mat3_vec3_mult(&d_world, &detscat->cam.extrinsics.rotation, &d_cam);
-  //             ds_math_v3normalize(&d_world, &d_world);
+  //             ds_mat3_mul_vec3(&d_world, &detscat->cam.extrinsics.rotation, &d_cam);
+  //             ds_vec3_normalize(&d_world, &d_world);
 
   //             ComplexVec2 sum = {0};
 
@@ -785,16 +785,16 @@ void ds_print_ddscat(const DsContext *detscat) {
   //                 // Particle-to-pixel vector
   //                 DsVec3 r_pixel;
   //                 DsVec3 d_world_scaled;
-  //                 ds_math_v3scale(&d_world_scaled, &d_world, 1.0);
-  //                 ds_math_v3add(&r_pixel, &cam_center, &d_world_scaled); // choose distance 1 m, normalized later
+  //                 ds_vec3_scale(&d_world_scaled, &d_world, 1.0);
+  //                 ds_vec3_add(&r_pixel, &cam_center, &d_world_scaled); // choose distance 1 m, normalized later
 
   //                 DsVec3 particle_to_pixel;
-  //                 ds_math_v3sub(&particle_to_pixel, &r_pixel, &r_particle);
-  //                 double dist = ds_math_v3norm(&particle_to_pixel);
+  //                 ds_vec3_sub(&particle_to_pixel, &r_pixel, &r_particle);
+  //                 double dist = ds_vec3_norm(&particle_to_pixel);
   //                 ds_math_vec3_normalize(&particle_to_pixel, &particle_to_pixel, dist);
 
   //                 // Compute angle between particle-to-pixel vector and pixel direction
-  //                 double cos_angle = ds_math_v3dot(&particle_to_pixel, &d_world);
+  //                 double cos_angle = ds_vec3_dot(&particle_to_pixel, &d_world);
   //                 if (cos_angle <= 0) continue; // behind particle, skip
 
   //                 // Weight based on solid angle / angular proximity (simple Gaussian)
@@ -804,15 +804,15 @@ void ds_print_ddscat(const DsContext *detscat) {
   //                 // Scattering matrix from DDScat
   //                 // DsVec3 k_s = {k * particle_to_pixel.x, k * particle_to_pixel.y, k * particle_to_pixel.z};
   //                 DsVec3 particle_to_cam;
-  //                 ds_math_v3sub(&particle_to_cam, &cam_center, &r_particle);
-  //                 ds_math_v3normalize(&particle_to_cam, &particle_to_cam);
+  //                 ds_vec3_sub(&particle_to_cam, &cam_center, &r_particle);
+  //                 ds_vec3_normalize(&particle_to_cam, &particle_to_cam);
   //                 DsVec3 k_s = {k * particle_to_cam.x, k * particle_to_cam.y, k * particle_to_cam.z};
   //                 double phi   = atan2(k_s.z, k_s.y) * 180.0 / DS_PI;
   //                 double theta = acos(k_s.x / k) * 180.0 / DS_PI;
 
   //                 ComplexMat2 fmatrix = ds_ddscat_get_fmatrix(detscat->ddscat.fmls[i], phi, theta);
 
-  //                 double phase = ds_math_v3dot(&k_i, &r_particle) - ds_math_v3dot(&k_s, &r_particle);
+  //                 double phase = ds_vec3_dot(&k_i, &r_particle) - ds_vec3_dot(&k_s, &r_particle);
   //                 Complex exp_phase = ds_math_cexp((Complex){0.0, phase});
 
   //                 ComplexVec2 fp;
@@ -820,7 +820,7 @@ void ds_print_ddscat(const DsContext *detscat) {
   //                 ds_math_cplx_vec2_scale(&fp, &fp, exp_phase);
 
   //                 // Prefactor: distance decay
-  //                 double dist2 = ds_math_v3norm(&particle_to_cam);
+  //                 double dist2 = ds_vec3_norm(&particle_to_cam);
   //                 Complex prefac = (Complex){E0 / (k * dist2) * w, 0.0};
   //                 ds_math_cplx_vec2_scale(&fp, &fp, prefac);
 
@@ -913,7 +913,7 @@ bool ds_simulation_run(DsContext *detscat, DsError *err) {
     double lam = detscat->cfg.wavelength_nm * DS_CONST_NM2M;
 
 
-    double zcam = ds_math_v3norm(&detscat->cfg.camera_center_position_m);
+    double zcam = ds_vec3_norm(&detscat->cfg.camera_center_position_m);
 
     // const double z = detscat->cam.intrinsics.f;
     const double z = 1/((1/detscat->cam.intrinsics.f) - (1/zcam));
@@ -1009,8 +1009,8 @@ bool ds_simulation_run(DsContext *detscat, DsError *err) {
                            &detscat->cam);
 
         DsVec3 k_s;
-        ds_math_v3normalize(&k_s, &r_aperture);
-        ds_math_v3scale(&k_s, &k_s, k);
+        ds_vec3_normalize(&k_s, &r_aperture);
+        ds_vec3_scale(&k_s, &k_s, k);
 
         double phi = atan2(k_s.z, k_s.y) * 180.0 / DS_PI;
         double theta = acos(k_s.x / k) * 180.0 / DS_PI;
@@ -1036,8 +1036,8 @@ bool ds_simulation_run(DsContext *detscat, DsError *err) {
             DsCMat2 fmatrix = ds_ddscat_get_fmatrix(
                 detscat->ddscat.fmls[j], phi, theta);
 
-            double rel_phase = ds_math_v3dot(&k_i, &r_particle) - 
-                               ds_math_v3dot(&k_s, &r_particle);
+            double rel_phase = ds_vec3_dot(&k_i, &r_particle) - 
+                               ds_vec3_dot(&k_s, &r_particle);
             double complex exp_rel_phase = cexp(CMPLX(0.0, rel_phase));
 
             DsCVec2 fp;
@@ -1047,8 +1047,8 @@ bool ds_simulation_run(DsContext *detscat, DsError *err) {
             ds_cvec2_add(&E_s, &E_s, &fp);
         }
 
-        double r = ds_math_v3norm(&r_aperture);
-        double glob_phase = ds_math_v3dot(&k_s, &r_aperture);
+        double r = ds_vec3_norm(&r_aperture);
+        double glob_phase = ds_vec3_dot(&k_s, &r_aperture);
         double complex exp_glob_phase = cexp(CMPLX(0.0, glob_phase));
         ds_cvec2_scale(&E_s, &E_s, exp_glob_phase);
         ds_cvec2_scale(&E_s, &E_s, 1 / (k * r));

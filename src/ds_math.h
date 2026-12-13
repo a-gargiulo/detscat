@@ -49,27 +49,27 @@ typedef enum {
 } DsAxis;
 
 // DsVec3
-double ds_math_v3norm(const DsVec3 *v);
-double ds_math_v3dot(const DsVec3 *v1, const DsVec3 *v2);
-void ds_math_v3cross(DsVec3 *out, const DsVec3 *v1, const DsVec3 *v2);
-void ds_math_v3add(DsVec3 *out, const DsVec3 *v1, const DsVec3 *v2);
-void ds_math_v3sub(DsVec3 *out, const DsVec3 *v1, const DsVec3 *v2);
-void ds_math_v3mul_el(DsVec3 *out, const DsVec3* v1, const DsVec3 *v2);
-void ds_math_v3div_el(DsVec3 *out, const DsVec3* v1, const DsVec3 *v2);
-void ds_math_v3scale(DsVec3 *out, const DsVec3 *v, double s); 
-void ds_math_v3normalize(DsVec3 *out, const DsVec3 *v);
-void ds_math_v3centroid(DsVec3 *out, const void *varr, size_t n, size_t stride,
+double ds_vec3_norm(const DsVec3 *v);
+double ds_vec3_dot(const DsVec3 *v1, const DsVec3 *v2);
+void ds_vec3_cross(DsVec3 *out, const DsVec3 *v1, const DsVec3 *v2);
+void ds_vec3_add(DsVec3 *out, const DsVec3 *v1, const DsVec3 *v2);
+void ds_vec3_sub(DsVec3 *out, const DsVec3 *v1, const DsVec3 *v2);
+void ds_vec3_mul_el(DsVec3 *out, const DsVec3* v1, const DsVec3 *v2);
+void ds_vec3_div_el(DsVec3 *out, const DsVec3* v1, const DsVec3 *v2);
+void ds_vec3_scale(DsVec3 *out, const DsVec3 *v, double s); 
+void ds_vec3_normalize(DsVec3 *out, const DsVec3 *v);
+void ds_vec3_centroid(DsVec3 *out, const void *varr, size_t n, size_t stride,
                         size_t pos_offset);
-void ds_math_v3perp_ref(DsVec3 *out, const DsVec3 *dir);
-void ds_math_v3basis_from_dir(DsVec3 *x_out, DsVec3 *y_out, DsVec3 *z_out, 
+void ds_vec3_perp_ref(DsVec3 *out, const DsVec3 *dir);
+void ds_vec3_basis_from_dir(DsVec3 *x_out, DsVec3 *y_out, DsVec3 *z_out, 
                               const DsVec3 *dir, const DsVec3 *ref_vec,
                               DsAxis primary_axis);
 
 // ---
 // TODO: to be refactored
-void ds_math_vec3_orientation_to_angles(const DsVec3 *v1, const DsVec3 *v2, double *theta, double *beta, double *phi);
-void ds_math_vec3_angles_to_orientation(double theta, double beta, double phi, DsVec3 *v1, DsVec3 *v2);
-double ds_math_vec3_diff(const DsVec3 *v1, const DsVec3 *v2);
+void ds_vec3_orientation_to_angles(const DsVec3 *v1, const DsVec3 *v2, double *theta, double *beta, double *phi);
+void ds_vec3_angles_to_orientation(double theta, double beta, double phi, DsVec3 *v1, DsVec3 *v2);
+double ds_vec3_diff(const DsVec3 *v1, const DsVec3 *v2);
 // ---
 
 // DsCVec2
@@ -93,10 +93,10 @@ void ds_cvec3_normalize(DsCVec3 *out, const DsCVec3 *v);
 void ds_cvec3_add_vec3(DsCVec3 *out, const DsCVec3 *a, const DsVec3 *b);
 
 // DsMat3
-void ds_math_mat3_transpose(DsMat3 *transpose, const DsMat3 *m);
-void ds_math_mat3_vec3_mult(DsVec3 *vout, const DsMat3 *m, const DsVec3 *v);
-void ds_math_mat3_mat3_mult(DsMat3 *mout, const DsMat3 *m1, const DsMat3 *m2);
-void ds_math_mat3_basis_to_rotmat(DsMat3 *mout, const DsVec3 *x, const DsVec3 *y, const DsVec3 *z);
+void ds_mat3_transpose(DsMat3 *transpose, const DsMat3 *m);
+void ds_mat3_mul_vec3(DsVec3 *vout, const DsMat3 *m, const DsVec3 *v);
+void ds_mat3_mul(DsMat3 *mout, const DsMat3 *m1, const DsMat3 *m2);
+void ds_mat3_from_rows(DsMat3 *mout, const DsVec3 *x, const DsVec3 *y, const DsVec3 *z);
 void ds_mat3_mul_cvec3(DsCVec3 *out, const DsMat3 *m, const DsCVec3 *v);
 
 // Utilities
