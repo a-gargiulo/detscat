@@ -212,70 +212,20 @@ void ds_math_v3basis_from_dir(DsVec3 *out_x, DsVec3 *out_y, DsVec3 *out_z,
 }
 
 // =============================================================================
-// COMPLEX
-// =============================================================================
-double ds_math_cabs(Complex c) {
-    return hypot(c.re, c.im);
-}
-
-Complex ds_math_cadd(Complex c1, Complex c2) {
-    Complex result;
-    result.re = c1.re + c2.re;
-    result.im = c1.im + c2.im;
-    return result;
-}
-
-Complex ds_math_csub(Complex c1, Complex c2) {
-    Complex result;
-    result.re = c1.re - c2.re;
-    result.im = c1.im - c2.im;
-    return result;
-}
-
-Complex ds_math_cmul(Complex c1, Complex c2) {
-    Complex result;
-    result.re = c1.re * c2.re - c1.im * c2.im;
-    result.im = c1.re * c2.im + c1.im * c2.re;
-    return result;
-}
-
-Complex ds_math_cmul_real(Complex c, double r) {
-    Complex result;
-    result.re = c.re * r;
-    result.im = c.im * r;
-    return result;
-}
-
-Complex ds_math_conj(Complex c) {
-    Complex result;
-    result.re = c.re;
-    result.im = -c.im;
-    return result;
-}
-
-Complex ds_math_cexp(Complex c) {
-    Complex out;
-    double exp_re = exp(c.re);   // e^a
-    out.re = exp_re * cos(c.im);
-    out.im = exp_re * sin(c.im);
-    return out;
-}
-
-
-// =============================================================================
 // COMPLEX VEC3
 // =============================================================================
-double ds_math_cv3norm(const ComplexVec3 *c) {
-    assert(c);
+double ds_cvec3_norm(const DsCVec3 *v) {
+    assert(v);
 
     double scale = 0.0;  // largest absolute value encountered
     double ssq = 1.0;    // sum of squares
 
-    double comps[6] = {fabs(c->x.re), fabs(c->x.im), fabs(c->y.re),
-                       fabs(c->y.im), fabs(c->z.re), fabs(c->z.im)};
+    double components[6] = {fabs(creal(v->x)), fabs(cimag(v->x)),
+                            fabs(creal(v->y)), fabs(cimag(v->y)),
+                            fabs(creal(v->z)), fabs(cimag(v->z))};
 
     for (int i = 0; i < 6; i++) {
-        double cc = comps[i];
+        double cc = components[i];
         if (cc != 0.0) {
             if (scale < cc) {
                 double t = scale / cc;
@@ -290,93 +240,69 @@ double ds_math_cv3norm(const ComplexVec3 *c) {
     return scale * sqrt(ssq);
 }
 
-Complex ds_math_cv3dot(const ComplexVec3 *c1, const ComplexVec3 *c2) {
-    // Computes c1 * c2 = conj(c1) * c2
-    // Note: conj(conj(c1) * c2) = c1 * conj(c2)
-    assert(c1 && c2);
+double complex ds_cvec3_vdot(const DsCVec3 *a, const DsCVec3 *b) {
+    assert(a && b);
 
-    Complex result = {0.0, 0.0};
-
-    double c1_re[3] = {c1->x.re, c1->y.re, c1->z.re};
-    double c1_im[3] = {c1->x.im, c1->y.im, c1->z.im};
-    double c2_re[3] = {c2->x.re, c2->y.re, c2->z.re};
-    double c2_im[3] = {c2->x.im, c2->y.im, c2->z.im};
-
-    for (size_t k = 0; k < 3; ++k) {
-        result.re += c1_re[k] * c2_re[k] + c1_im[k] * c2_im[k];
-        result.im += c1_re[k] * c2_im[k] - c1_im[k] * c2_re[k];
-    }
-
-    return result;
+    return conj(a->x) * b->x + conj(a->y) * b->y + conj(a->z) * b->z;
 }
 
-void ds_math_cv3cross(ComplexVec3 *out, const ComplexVec3 *c1,
-                      const ComplexVec3 *c2) {
-    assert(out && c1 && c2);
+void ds_cvec3_cross(DsCVec3 *out, const DsCVec3 *a, const DsCVec3 *b) {
+    assert(out && a && b);
 
-    out->x = ds_math_csub(ds_math_cmul(c1->y, c2->z),
-                          ds_math_cmul(c1->z, c2->y));
-
-    out->y = ds_math_csub(ds_math_cmul(c1->z, c2->x),
-                          ds_math_cmul(c1->x, c2->z));
-
-    out->z = ds_math_csub(ds_math_cmul(c1->x, c2->y),
-                          ds_math_cmul(c1->y, c2->x));
+    *out = (DsCVec3){a->y * b->z - a->z * b->y,
+                     a->z * b->x - a->x * b->z,
+                     a->x * b->y - a->y * b->x};
 }
 
-void ds_math_cv3add(ComplexVec3 *out, const ComplexVec3 *c1,
-                    const ComplexVec3 *c2) {
-    assert(out && c1 && c2);
+void ds_cvec3_add(DsCVec3 *out, const DsCVec3 *a, const DsCVec3 *b) {
+    assert(out && a && b);
 
-    out->x = ds_math_cadd(c1->x, c2->x);
-    out->y = ds_math_cadd(c1->y, c2->y);
-    out->z = ds_math_cadd(c1->z, c2->z);
+    *out = (DsCVec3){a->x + b->x, a->y + b->y, a->z + b->z};
 }
 
-void ds_math_cplx_vec3_conj(ComplexVec3 *conj, const ComplexVec3 *c) {
-    assert(conj && c);
+void ds_cvec3_sub(DsCVec3 *out, const DsCVec3 *a, const DsCVec3 *b) {
+    assert(out && a && b);
 
-    conj->x.re = c->x.re;
-    conj->x.im = -c->x.im;
-    conj->y.re = c->y.re;
-    conj->y.im = -c->y.im;
-    conj->z.re = c->z.re;
-    conj->z.im = -c->z.im;
+    *out = (DsCVec3){a->x - b->x, a->y - b->y, a->z - b->z};
 }
 
-void ds_math_cplx_vec3_normalize(ComplexVec3 *e, const ComplexVec3 *c,
-                                      double abs) {
-    assert(e && c);
-    assert(abs != 0.0);
+void ds_cvec3_conj(DsCVec3 *out, const DsCVec3 *v) {
+    assert(out && v);
 
-    e->x.re = c->x.re / abs;
-    e->x.im = c->x.im / abs;
-    e->y.re = c->y.re / abs;
-    e->y.im = c->y.im / abs;
-    e->z.re = c->z.re / abs;
-    e->z.im = c->z.im / abs;
+    *out = (DsCVec3){conj(v->x), conj(v->y), conj(v->z)};
 }
 
+void ds_cvec3_normalize(DsCVec3 *out, const DsCVec3 *v) {
+    assert(out && v);
 
+    double norm = ds_cvec3_norm(v);
+    assert(norm > 0.0);
 
-void ds_math_cplx_vec3_add_real(ComplexVec3 *vsum, const ComplexVec3 *v1, const DsVec3 *v2) {
-    assert(vsum && v1 && v2);
-
-    vsum->x = (Complex){v1->x.re + v2->x, v1->x.im};
-    vsum->y = (Complex){v1->y.re + v2->y, v1->y.im};
-    vsum->z = (Complex){v1->z.re + v2->z, v1->z.im};
+    *out = (DsCVec3){v->x / norm, v->y / norm, v->z / norm};
 }
 
-double ds_math_cplx_vec2_abs(const ComplexVec2 *c) {
-    assert(c);
+/* Only used by known issue 1 (notes, Appendix B): adds a translation to a
+ * field. Removed in Phase 1, step 3. Do not use. */
+void ds_cvec3_add_vec3(DsCVec3 *out, const DsCVec3 *a, const DsVec3 *b) {
+    assert(out && a && b);
+
+    *out = (DsCVec3){a->x + b->x, a->y + b->y, a->z + b->z};
+}
+
+// =============================================================================
+// COMPLEX VEC2
+// =============================================================================
+double ds_cvec2_norm(const DsCVec2 *v) {
+    assert(v);
 
     double scale = 0.0;  // largest absolute value encountered
     double ssq = 1.0;    // sum of squares
 
-    double comps[4] = {fabs(c->x.re), fabs(c->x.im), fabs(c->y.re), fabs(c->y.im)};
+    double components[4] = {fabs(creal(v->x)), fabs(cimag(v->x)),
+                            fabs(creal(v->y)), fabs(cimag(v->y))};
 
     for (int i = 0; i < 4; i++) {
-        double cc = comps[i];
+        double cc = components[i];
         if (cc != 0.0) {
             if (scale < cc) {
                 double t = scale / cc;
@@ -392,46 +318,41 @@ double ds_math_cplx_vec2_abs(const ComplexVec2 *c) {
 }
 
 
-void ds_math_cplx_vec2_normalize(ComplexVec2 *e, const ComplexVec2 *c, double abs) {
-    assert(e && c);
-    assert(abs != 0.0);
-
-    e->x.re = c->x.re / abs;
-    e->x.im = c->x.im / abs;
-    e->y.re = c->y.re / abs;
-    e->y.im = c->y.im / abs;
-}
-
-
-void ds_math_cplx_vec2_scale(ComplexVec2 *out, const ComplexVec2 *v, Complex c) {
+void ds_cvec2_normalize(DsCVec2 *out, const DsCVec2 *v) {
     assert(out && v);
 
-    out->x = ds_math_cmul(c, v->x);
-    out->y = ds_math_cmul(c, v->y);
+    double norm = ds_cvec2_norm(v);
+    assert(norm > 0.0);
+
+    *out = (DsCVec2){v->x / norm, v->y / norm};
 }
 
 
-void ds_math_cplx_vec2_add(ComplexVec2 *vsum, const ComplexVec2 *v1, const ComplexVec2 *v2) {
-    assert(vsum && v1 && v2);
+void ds_cvec2_scale(DsCVec2 *out, const DsCVec2 *v, double complex s) {
+    assert(out && v);
 
-    vsum->x = ds_math_cadd(v1->x, v2->x);
-    vsum->y = ds_math_cadd(v1->y, v2->y);
+    *out = (DsCVec2){s * v->x, s * v->y};
 }
 
 
+void ds_cvec2_add(DsCVec2 *out, const DsCVec2 *a, const DsCVec2 *b) {
+    assert(out && a && b);
 
-void ds_math_cplx_mat2_cplx_vec2_mult(ComplexVec2 *vout, const ComplexMat2 *m, const ComplexVec2 *v) {
-    assert(vout && m && v);
+    *out = (DsCVec2){a->x + b->x, a->y + b->y};
+}
 
-    Complex t1, t2;
+void ds_cvec2_sub(DsCVec2 *out, const DsCVec2 *a, const DsCVec2 *b) {
+    assert(out && a && b);
 
-    t1 = ds_math_cadd(ds_math_cmul(m->f11, v->x), 
-                               ds_math_cmul(m->f12, v->y));
+    *out = (DsCVec2){a->x - b->x, a->y - b->y};
+}
 
-    t2 = ds_math_cadd(ds_math_cmul(m->f21, v->x), 
-                               ds_math_cmul(m->f22, v->y));
 
-    *vout = (ComplexVec2){t1, t2};
+void ds_cmat2_mul_cvec2(DsCVec2 *out, const DsCMat2 *m, const DsCVec2 *v) {
+    assert(out && m && v);
+
+    *out = (DsCVec2){m->f11 * v->x + m->f12 * v->y,
+                     m->f21 * v->x + m->f22 * v->y};
 }
 
 
@@ -535,21 +456,12 @@ void ds_math_mat3_vec3_mult(DsVec3 *vout, const DsMat3 *m, const DsVec3 *v) {
     *vout = (DsVec3){t1, t2, t3};
 }
 
-void ds_math_mat3_cplx_vec3_mult(ComplexVec3 *vout, const DsMat3 *m, const ComplexVec3 *v) {
-    assert(vout && m && v);
+void ds_mat3_mul_cvec3(DsCVec3 *out, const DsMat3 *m, const DsCVec3 *v) {
+    assert(out && m && v);
 
-    Complex t1, t2, t3;
-
-    t1.re = m->m11 * v->x.re + m->m12 * v->y.re + m->m13 * v->z.re;
-    t1.im = m->m11 * v->x.im + m->m12 * v->y.im + m->m13 * v->z.im;
-
-    t2.re = m->m21 * v->x.re + m->m22 * v->y.re + m->m23 * v->z.re;
-    t2.im = m->m21 * v->x.im + m->m22 * v->y.im + m->m23 * v->z.im;
-
-    t3.re = m->m31 * v->x.re + m->m32 * v->y.re + m->m33 * v->z.re;
-    t3.im = m->m31 * v->x.im + m->m32 * v->y.im + m->m33 * v->z.im;
-
-    *vout = (ComplexVec3){t1, t2, t3};
+    *out = (DsCVec3){m->m11 * v->x + m->m12 * v->y + m->m13 * v->z,
+                     m->m21 * v->x + m->m22 * v->y + m->m23 * v->z,
+                     m->m31 * v->x + m->m32 * v->y + m->m33 * v->z};
 }
 
 void ds_math_mat3_mat3_mult(DsMat3 *mout, const DsMat3 *m1, const DsMat3 *m2) {
@@ -630,9 +542,8 @@ double ds_math_linterp(double x, double f0, double f1, double x0, double x1) {
     return f0 + (x - x0) * (f1 - f0) / (x1 - x0);
 }
 
-Complex ds_math_cplx_linterp(double x, Complex f0, Complex f1, double x0, double x1) {
-    Complex result;
-    result.re = ds_math_linterp(x, f0.re, f1.re, x0, x1);
-    result.im = ds_math_linterp(x, f0.im, f1.im, x0, x1);
-    return result;
+double complex ds_math_clinterp(double x, double complex f0, double complex f1,
+                                double x0, double x1) {
+    if (x0 == x1) return f0;
+    return f0 + (x - x0) * (f1 - f0) / (x1 - x0);
 }

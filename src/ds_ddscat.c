@@ -3,16 +3,17 @@
 #include "detscat.h"
 #include "ds_error.h"
 
+#include <complex.h>
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdlib.h>
 #include <string.h>
 
 // --- Internal helpers (PRIVATE) ---
-static Complex ds_ddscat_linterp_theta_array(double theta,
-                                                 double *theta_arr,
-                                                 Complex *values,
-                                                 size_t n) {
+static double complex ds_ddscat_linterp_theta_array(double theta,
+                                                    double *theta_arr,
+                                                    double complex *values,
+                                                    size_t n) {
     assert(theta_arr && values);
 
     // Bracket theta
@@ -20,9 +21,8 @@ static Complex ds_ddscat_linterp_theta_array(double theta,
     ds_math_bracket_value(theta_arr, n, sizeof(double), 0, theta,
                                &idx_low, &idx_high);
 
-    return ds_math_cplx_linterp(theta,
-                                     values[idx_low], values[idx_high],
-                                     theta_arr[idx_low], theta_arr[idx_high]);
+    return ds_math_clinterp(theta, values[idx_low], values[idx_high],
+                            theta_arr[idx_low], theta_arr[idx_high]);
 }
 
 
@@ -246,8 +246,8 @@ void ds_ddscat_fml_free_subset(DsDdscatFml *fml, size_t count) {
 }
 
 
-ComplexMat2 ds_ddscat_get_fmatrix(const DsDdscatFml *fml, double phi, double theta) {
-    ComplexMat2 F = (ComplexMat2){0};
+DsCMat2 ds_ddscat_get_fmatrix(const DsDdscatFml *fml, double phi, double theta) {
+    DsCMat2 F = (DsCMat2){0};
     
     // Bracket phi 
     size_t phi_low, phi_high;
@@ -263,31 +263,31 @@ ComplexMat2 ds_ddscat_get_fmatrix(const DsDdscatFml *fml, double phi, double the
     const DsDdscatFmatrix *fm_low  = &fml->fmats[phi_low];
     const DsDdscatFmatrix *fm_high = &fml->fmats[phi_high];
 
-    Complex f11_low = ds_ddscat_linterp_theta_array(
+    double complex f11_low = ds_ddscat_linterp_theta_array(
         theta, fm_low->theta, fm_low->f11, fm_low->n_theta);
-    Complex f12_low = ds_ddscat_linterp_theta_array(
+    double complex f12_low = ds_ddscat_linterp_theta_array(
         theta, fm_low->theta, fm_low->f12, fm_low->n_theta);
-    Complex f21_low = ds_ddscat_linterp_theta_array(
+    double complex f21_low = ds_ddscat_linterp_theta_array(
         theta, fm_low->theta, fm_low->f21, fm_low->n_theta);
-    Complex f22_low = ds_ddscat_linterp_theta_array(
+    double complex f22_low = ds_ddscat_linterp_theta_array(
         theta, fm_low->theta, fm_low->f22, fm_low->n_theta);
 
-    Complex f11_high = ds_ddscat_linterp_theta_array(
+    double complex f11_high = ds_ddscat_linterp_theta_array(
         theta, fm_high->theta, fm_high->f11, fm_high->n_theta);
-    Complex f12_high = ds_ddscat_linterp_theta_array(
+    double complex f12_high = ds_ddscat_linterp_theta_array(
         theta, fm_high->theta, fm_high->f12, fm_high->n_theta);
-    Complex f21_high = ds_ddscat_linterp_theta_array(
+    double complex f21_high = ds_ddscat_linterp_theta_array(
         theta, fm_high->theta, fm_high->f21, fm_high->n_theta);
-    Complex f22_high = ds_ddscat_linterp_theta_array(
+    double complex f22_high = ds_ddscat_linterp_theta_array(
         theta, fm_high->theta, fm_high->f22, fm_high->n_theta);
 
-    F.f11 = ds_math_cplx_linterp(
+    F.f11 = ds_math_clinterp(
         phi, f11_low, f11_high, fm_low->phi, fm_high->phi);
-    F.f12 = ds_math_cplx_linterp(
+    F.f12 = ds_math_clinterp(
         phi, f12_low, f12_high, fm_low->phi, fm_high->phi);
-    F.f21 = ds_math_cplx_linterp(
+    F.f21 = ds_math_clinterp(
         phi, f21_low, f21_high, fm_low->phi, fm_high->phi);
-    F.f22 = ds_math_cplx_linterp(
+    F.f22 = ds_math_clinterp(
         phi, f22_low, f22_high, fm_low->phi, fm_high->phi);
 
     return F;

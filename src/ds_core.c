@@ -14,7 +14,9 @@
 #include "ds_model.h"
 
 #include "stb_image_write.h"
-#include "fftw3.h"
+
+#include <complex.h>  /* before fftw3.h: makes fftw_complex a double complex */
+#include <fftw3.h>
 
 #include <assert.h>
 #include <omp.h>
@@ -78,9 +80,9 @@ static void vec3_print(const DsVec3 *v) {
     printf("[%10.6f, %10.6f, %10.6f ]", v->x, v->y, v->z);
 }
 
-static void complexvec3_print(const ComplexVec3 *v) {
-    printf("[%.6f+%.6fi, %.6f+%.6fi, %.6f+%.6fi]", v->x.re, v->x.im, v->y.re,
-           v->y.im, v->z.re, v->z.im);
+static void complexvec3_print(const DsCVec3 *v) {
+    printf("[%.6f+%.6fi, %.6f+%.6fi, %.6f+%.6fi]", creal(v->x), cimag(v->x),
+           creal(v->y), cimag(v->y), creal(v->z), cimag(v->z));
 }
 
 static void str_print(const DsStr *s) {
@@ -722,14 +724,14 @@ void ds_print_ddscat(const DsContext *detscat) {
                     "%10.3e %10.3e\n",
                     detscat->ddscat.fmls[i]->fmats[j].theta[k],
                     detscat->ddscat.fmls[i]->fmats[j].phi,
-                    detscat->ddscat.fmls[i]->fmats[j].f11[k].re,
-                    detscat->ddscat.fmls[i]->fmats[j].f11[k].im,
-                    detscat->ddscat.fmls[i]->fmats[j].f21[k].re,
-                    detscat->ddscat.fmls[i]->fmats[j].f21[k].im,
-                    detscat->ddscat.fmls[i]->fmats[j].f12[k].re,
-                    detscat->ddscat.fmls[i]->fmats[j].f12[k].im,
-                    detscat->ddscat.fmls[i]->fmats[j].f22[k].re,
-                    detscat->ddscat.fmls[i]->fmats[j].f22[k].im);
+                    creal(detscat->ddscat.fmls[i]->fmats[j].f11[k]),
+                    cimag(detscat->ddscat.fmls[i]->fmats[j].f11[k]),
+                    creal(detscat->ddscat.fmls[i]->fmats[j].f21[k]),
+                    cimag(detscat->ddscat.fmls[i]->fmats[j].f21[k]),
+                    creal(detscat->ddscat.fmls[i]->fmats[j].f12[k]),
+                    cimag(detscat->ddscat.fmls[i]->fmats[j].f12[k]),
+                    creal(detscat->ddscat.fmls[i]->fmats[j].f22[k]),
+                    cimag(detscat->ddscat.fmls[i]->fmats[j].f22[k]));
             }
         }
     }
@@ -851,13 +853,11 @@ static void ds_fftshift2D(fftw_complex* data, int N_x, int N_y) {
         int y_new = (y + N_y / 2) % N_y;
         for (int x = 0; x < N_x; ++x) {
             int x_new = (x + N_x / 2) % N_x;
-            tmp[y_new * N_x + x_new][0] = data[y * N_x + x][0];
-            tmp[y_new * N_x + x_new][1] = data[y * N_x + x][1];
+            tmp[y_new * N_x + x_new] = data[y * N_x + x];
         }
     }
     for (int i = 0; i < N_x * N_y; ++i) {
-        data[i][0] = tmp[i][0];
-        data[i][1] = tmp[i][1];
+        data[i] = tmp[i];
     }
     free(tmp);
 }
@@ -878,11 +878,12 @@ static void ds_fftshift2D(fftw_complex* data, int N_x, int N_y) {
 
 
 
-static void save_pgm(const char* filename, double* I, int N_x, int N_y) {
+static void save_pgm(const char* filename, double* intensity, int N_x,
+                     int N_y) {
     // Find maximum intensity for normalization
     double I_max = 0.0;
     for (int i = 0; i < N_x * N_y; ++i)
-        if (I[i] > I_max) I_max = I[i];
+        if (intensity[i] > I_max) I_max = intensity[i];
 
     FILE *f = fopen(filename, "wb");
     if (!f) return;
@@ -894,7 +895,7 @@ static void save_pgm(const char* filename, double* I, int N_x, int N_y) {
     for (int j = N_y - 1; j >= 0; --j) {
         for (int i = 0; i < N_x; ++i) {
             int idx = j * N_x + i;
-            uint8_t val = (uint8_t)(255.0 * sqrt(I[idx] / I_max)); // sqrt for better dynamic range
+            uint8_t val = (uint8_t)(255.0 * sqrt(intensity[idx] / I_max)); // sqrt for better dynamic range
             fwrite(&val, 1, 1, f);
         }
     }
@@ -945,8 +946,8 @@ bool ds_simulation_run(DsContext *detscat, DsError *err) {
 
     double *XI = NULL, *ETA = NULL;
     double *X = NULL, *Y = NULL;
-    Complex *E_a = NULL, *prod = NULL, *prod_pad = NULL;
-    double *I = NULL;
+    double complex *E_a = NULL, *prod = NULL, *prod_pad = NULL;
+    double *intensity = NULL;
     fftw_complex *in = NULL, *out = NULL;
     fftw_plan p = NULL;
 
@@ -961,9 +962,9 @@ bool ds_simulation_run(DsContext *detscat, DsError *err) {
     }
 
 
-    E_a = calloc(3 * M_tot, sizeof(Complex));
-    prod = calloc(3 * M_tot, sizeof(Complex));
-    prod_pad = calloc(3 * N_tot, sizeof(Complex));
+    E_a = calloc(3 * M_tot, sizeof(double complex));
+    prod = calloc(3 * M_tot, sizeof(double complex));
+    prod_pad = calloc(3 * N_tot, sizeof(double complex));
     if (!E_a || !prod || !prod_pad) {
         DS_SET_ERROR(err, DS_ERR_MEMORY,
                           "Could not allocate memory for aperture field");
@@ -973,10 +974,10 @@ bool ds_simulation_run(DsContext *detscat, DsError *err) {
 
     X = calloc(N_tot, sizeof(double));
     Y = calloc(N_tot, sizeof(double));
-    I = calloc(N_tot, sizeof(double));
+    intensity = calloc(N_tot, sizeof(double));
     in = fftw_malloc(sizeof(fftw_complex) * N_tot * 3);
     out = fftw_malloc(sizeof(fftw_complex) * N_tot * 3);
-    if (!X || !Y || !I || !in || !out) {
+    if (!X || !Y || !intensity || !in || !out) {
         DS_SET_ERROR(err, DS_ERR_MEMORY,
                           "Could not allocate memory for image field");
         exit_code = false;
@@ -990,9 +991,8 @@ bool ds_simulation_run(DsContext *detscat, DsError *err) {
         detscat->cfg.pulse_energy_mj,
         detscat->cfg.pulse_width_ns);
 
-    ComplexVec2 p_hat = {detscat->cfg.e01_coeff, detscat->cfg.e02_coeff};
-    ds_math_cplx_vec2_normalize(&p_hat, &p_hat, 
-                                     ds_math_cplx_vec2_abs(&p_hat));
+    DsCVec2 p_hat = {detscat->cfg.e01_coeff, detscat->cfg.e02_coeff};
+    ds_cvec2_normalize(&p_hat, &p_hat);
 
     double k = 2.0 * DS_PI / lam;
 
@@ -1029,81 +1029,74 @@ bool ds_simulation_run(DsContext *detscat, DsError *err) {
 
 
         // Sum over particles 
-        ComplexVec2 E_s = {0};
+        DsCVec2 E_s = {0};
         for (size_t j = 0; j < detscat->prt.n_particles; ++j) {
             DsVec3 r_particle = detscat->prt.particles[j].position;
             
-            ComplexMat2 fmatrix = ds_ddscat_get_fmatrix(
+            DsCMat2 fmatrix = ds_ddscat_get_fmatrix(
                 detscat->ddscat.fmls[j], phi, theta);
 
             double rel_phase = ds_math_v3dot(&k_i, &r_particle) - 
                                ds_math_v3dot(&k_s, &r_particle);
-            Complex exp_rel_phase = ds_math_cexp(
-                (Complex){0.0, rel_phase}
-            );
+            double complex exp_rel_phase = cexp(CMPLX(0.0, rel_phase));
 
-            ComplexVec2 fp;
-            ds_math_cplx_mat2_cplx_vec2_mult(&fp, &fmatrix, &p_hat);
-            ds_math_cplx_vec2_scale(&fp, &fp, exp_rel_phase);
-            ds_math_cplx_vec2_scale(&fp, &fp, (Complex){E0, 0.0});
-            ds_math_cplx_vec2_add(&E_s, &E_s, &fp);
+            DsCVec2 fp;
+            ds_cmat2_mul_cvec2(&fp, &fmatrix, &p_hat);
+            ds_cvec2_scale(&fp, &fp, exp_rel_phase);
+            ds_cvec2_scale(&fp, &fp, E0);
+            ds_cvec2_add(&E_s, &E_s, &fp);
         }
 
         double r = ds_math_v3norm(&r_aperture);
         double glob_phase = ds_math_v3dot(&k_s, &r_aperture);
-        Complex exp_glob_phase = ds_math_cexp(
-            (Complex){0.0, glob_phase});
-        ds_math_cplx_vec2_scale(&E_s, &E_s, exp_glob_phase);
-        ds_math_cplx_vec2_scale(&E_s, &E_s, (Complex){1 / (k * r), 0.0});
+        double complex exp_glob_phase = cexp(CMPLX(0.0, glob_phase));
+        ds_cvec2_scale(&E_s, &E_s, exp_glob_phase);
+        ds_cvec2_scale(&E_s, &E_s, 1 / (k * r));
 
         // Rotate to camera frame 
         double theta_rad = theta * DS_PI / 180.0;
         double phi_rad = phi * DS_PI / 180.0;
 
-        Complex wE_s_x = ds_math_cmul_real(E_s.x, -sin(theta_rad)); 
-        Complex wE_s_y = ds_math_cadd(
-            ds_math_cmul_real(E_s.x, cos(theta_rad) * cos(phi_rad)),
-            ds_math_cmul_real(E_s.y, -sin(phi_rad)));
-        Complex wE_s_z = ds_math_cadd(
-            ds_math_cmul_real(E_s.x, cos(theta_rad) * sin(phi_rad)),
-            ds_math_cmul_real(E_s.y, cos(phi_rad)));
-        ComplexVec3 wE_s = {wE_s_x, wE_s_y, wE_s_z};
+        double complex wE_s_x = E_s.x * -sin(theta_rad);
+        double complex wE_s_y = E_s.x * (cos(theta_rad) * cos(phi_rad)) +
+                                E_s.y * -sin(phi_rad);
+        double complex wE_s_z = E_s.x * (cos(theta_rad) * sin(phi_rad)) +
+                                E_s.y * cos(phi_rad);
+        DsCVec3 wE_s = {wE_s_x, wE_s_y, wE_s_z};
 
-        ComplexVec3 cE_s;
-        ds_math_mat3_cplx_vec3_mult(&cE_s,
-                                         &detscat->cam.extrinsics.rotation,
-                                         &wE_s);
-        ds_math_cplx_vec3_add_real(&cE_s, &cE_s,
-                                        &detscat->cam.extrinsics.translation);
+        DsCVec3 cE_s;
+        ds_mat3_mul_cvec3(&cE_s, &detscat->cam.extrinsics.rotation, &wE_s);
+        /* BUG: known issue 1 (notes, Appendix B), fixed in Phase 1, step 3 */
+        ds_cvec3_add_vec3(&cE_s, &cE_s, &detscat->cam.extrinsics.translation);
 
 
         
         // Populate aperture fields 
         if (ds_pupil(XI[i], ETA[i], D_a / 2.0)) {
 
-            Complex E[3] = {cE_s.x, cE_s.y, cE_s.z};
+            double complex E[3] = {cE_s.x, cE_s.y, cE_s.z};
 
 
             double qp = DS_PI  * (XI[i] * XI[i] + ETA[i] * ETA[i]) /
                         (lam * z);
-            Complex exp_qp = ds_math_cexp((Complex){0.0, qp});
+            double complex exp_qp = cexp(CMPLX(0.0, qp));
 
             // Lens
             double lp = - DS_PI  * (XI[i] * XI[i] + ETA[i] * ETA[i]) /
                         (lam * detscat->cam.intrinsics.f);
-            Complex exp_lp = ds_math_cexp((Complex){0.0, lp});
+            double complex exp_lp = cexp(CMPLX(0.0, lp));
 
             for (size_t kk = 0; kk < 3; ++kk) {
                 size_t idx = i + kk * M_tot;
                 E_a[idx] = E[kk];
-                Complex lprod = ds_math_cmul(E_a[idx], exp_lp);
-                prod[idx] = ds_math_cmul(lprod, exp_qp);
+                double complex lprod = E_a[idx] * exp_lp;
+                prod[idx] = lprod * exp_qp;
             }
         } else {
             for (size_t kk = 0; kk < 3; ++kk) {
                 size_t idx = i + kk * M_tot;
-                E_a[idx] = (Complex){0.0, 0.0};
-                prod[idx] = (Complex){0.0, 0.0};
+                E_a[idx] = 0.0;
+                prod[idx] = 0.0;
             }
         }
 
@@ -1132,8 +1125,7 @@ bool ds_simulation_run(DsContext *detscat, DsError *err) {
         Y[i] = -L_y / 2.0 + (i / N_x) * dy;
         for (size_t kk = 0; kk < 3; ++kk) {
             size_t idx = i + kk * N_tot;
-            in[idx][0] = prod_pad[idx].re;
-            in[idx][1] = prod_pad[idx].im;
+            in[idx] = prod_pad[idx];
         }
     }
 
@@ -1162,14 +1154,14 @@ bool ds_simulation_run(DsContext *detscat, DsError *err) {
                          (lam * lam * z * z);
 
     for (size_t i = 0; i < N_tot; ++i) {
-        double Ex_re = out[i + 0 * N_tot][0];
-        double Ex_im = out[i + 0 * N_tot][1];
-        double Ey_re = out[i + 1 * N_tot][0];
-        double Ey_im = out[i + 1 * N_tot][1];
-        double Ez_re = out[i + 2 * N_tot][0];
-        double Ez_im = out[i + 2 * N_tot][1];
+        double Ex_re = creal(out[i + 0 * N_tot]);
+        double Ex_im = cimag(out[i + 0 * N_tot]);
+        double Ey_re = creal(out[i + 1 * N_tot]);
+        double Ey_im = cimag(out[i + 1 * N_tot]);
+        double Ez_re = creal(out[i + 2 * N_tot]);
+        double Ez_im = cimag(out[i + 2 * N_tot]);
 
-        I[i] = scale * (
+        intensity[i] = scale * (
             (Ex_re * Ex_re + Ex_im * Ex_im) +
             (Ey_re * Ey_re + Ey_im * Ey_im) +
             (Ez_re * Ez_re + Ez_im * Ez_im)
@@ -1179,7 +1171,7 @@ bool ds_simulation_run(DsContext *detscat, DsError *err) {
     // obtain pixels
 
     // quick check
-    save_pgm("test.pgm", I, N_x, N_y);
+    save_pgm("test.pgm", intensity, N_x, N_y);
 
     goto cleanup;
 
@@ -1187,7 +1179,7 @@ cleanup:
     free(XI); free(ETA);
     free(X); free(Y);
     free(E_a); free(prod); free(prod_pad);
-    free(I);
+    free(intensity);
     fftw_free(in); fftw_free(out);
     fftw_destroy_plan(p);
     return exit_code;

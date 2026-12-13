@@ -6,6 +6,7 @@
 #include "ds_math.h"
 #include "ds_str.h"
 
+#include <complex.h>
 #include <stdbool.h>
 
 typedef struct {
@@ -15,8 +16,8 @@ typedef struct {
     double         pulse_energy_mj;
     double         pulse_width_ns;
     double         beam_diameter_mm;
-    Complex        e01_coeff;
-    Complex        e02_coeff;
+    double complex e01_coeff;
+    double complex e02_coeff;
     DsVec3           light_source_direction;
 
     // Particles

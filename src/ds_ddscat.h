@@ -1,6 +1,7 @@
 #ifndef DS_DDSCAT_H
 #define DS_DDSCAT_H
 
+#include <complex.h>
 #include <stdbool.h>
 #include <stddef.h>
 
@@ -34,7 +35,7 @@ typedef struct {
 } DsDdscatCase;
 
 typedef struct {
-    ComplexVec3 e01;
+    DsCVec3 e01;
     DsStr *components;
     DsPlane *scat_planes;
     DsDdscatOrientation *orientations;
@@ -52,10 +53,10 @@ typedef struct {
 typedef struct {
     double phi;
     double *theta;
-    Complex *f11;
-    Complex *f21;
-    Complex *f12;
-    Complex *f22;
+    double complex *f11;
+    double complex *f21;
+    double complex *f12;
+    double complex *f22;
     size_t n_theta;
 } DsDdscatFmatrix;
 
@@ -86,6 +87,6 @@ bool ds_ddscat_par_load(const char *par_file_path,
 bool ds_ddscat_fml_load(const char *fml_file_path, DsDdscatFml *fml,
                              DsDdscatParams *par, DsError *err);
 
-ComplexMat2 ds_ddscat_get_fmatrix(const DsDdscatFml *fml, double phi, double theta);
+DsCMat2 ds_ddscat_get_fmatrix(const DsDdscatFml *fml, double phi, double theta);
 
 #endif  // DS_DDSCAT_H

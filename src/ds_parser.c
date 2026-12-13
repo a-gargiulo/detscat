@@ -77,6 +77,7 @@
 #include "ds_const.h"
 
 #include <assert.h>
+#include <complex.h>
 #include <errno.h>
 #include <limits.h>
 #include <math.h>
@@ -238,7 +239,7 @@ static bool ds_parser_parse_vec3_cfg(const char *value, DsVec3 *out,
 }
 
 static bool ds_parser_parse_cplx_vec3_cfg(const char *value,
-                                               ComplexVec3 *out,
+                                               DsCVec3 *out,
                                                DsParser *parser,
                                                const char *key) {
     assert(parser && out);
@@ -251,9 +252,10 @@ static bool ds_parser_parse_cplx_vec3_cfg(const char *value,
         return false;
     }
 
+    double x_re, x_im, y_re, y_im, z_re, z_im;
     int matched = sscanf(
-        value, "[ [ %lf , %lf ] , [ %lf , %lf ] , [ %lf , %lf ] ]", &out->x.re,
-        &out->x.im, &out->y.re, &out->y.im, &out->z.re, &out->z.im);
+        value, "[ [ %lf , %lf ] , [ %lf , %lf ] , [ %lf , %lf ] ]", &x_re,
+        &x_im, &y_re, &y_im, &z_re, &z_im);
     if (matched != 6) {
         DS_PARSER_SET_ERROR(
             parser, DS_PARSER_ERR_FORMAT,
@@ -262,11 +264,12 @@ static bool ds_parser_parse_cplx_vec3_cfg(const char *value,
         return false;
     }
 
+    *out = (DsCVec3){CMPLX(x_re, x_im), CMPLX(y_re, y_im), CMPLX(z_re, z_im)};
     return true;
 }
 
 static bool ds_parser_parse_cplx_cfg(const char *value,
-                                          Complex *out,
+                                          double complex *out,
                                           DsParser *parser,
                                           const char *key) {
     assert(parser && out);
@@ -279,7 +282,8 @@ static bool ds_parser_parse_cplx_cfg(const char *value,
         return false;
     }
 
-    int matched = sscanf(value, " [ %lf , %lf ] ", &out->re, &out->im);
+    double re, im;
+    int matched = sscanf(value, " [ %lf , %lf ] ", &re, &im);
     if (matched != 2) {
         DS_PARSER_SET_ERROR(
             parser, DS_PARSER_ERR_FORMAT,
@@ -287,6 +291,8 @@ static bool ds_parser_parse_cplx_cfg(const char *value,
             key, parser->line_number);
         return false;
     }
+
+    *out = CMPLX(re, im);
 
     return true;
 }
@@ -1182,15 +1188,16 @@ static bool ds_parser_initial_par(const char *line,
                         ? DS_PAR_STATE_PARSE_ORIENTATIONS
                         : DS_PAR_STATE_INITIAL;
     } else if (strstr(line, "Polarization state")) {
+        double x_re, x_im, y_re, y_im, z_re, z_im;
         if (sscanf(line, "(%lf, %lf) (%lf, %lf) (%lf, %lf)",
-                   &ctx->par->e01.x.re, &ctx->par->e01.x.im,
-                   &ctx->par->e01.y.re, &ctx->par->e01.y.im,
-                   &ctx->par->e01.z.re, &ctx->par->e01.z.im) != 6) {
+                   &x_re, &x_im, &y_re, &y_im, &z_re, &z_im) != 6) {
             DS_PARSER_SET_ERROR(parser, DS_PARSER_ERR_FORMAT,
                              "Invalid format for polarization state at line %d",
                              parser->line_number);
             return false;
         }
+        ctx->par->e01 = (DsCVec3){CMPLX(x_re, x_im), CMPLX(y_re, y_im),
+                                  CMPLX(z_re, z_im)};
         ctx->state = DS_PAR_STATE_INITIAL;
     } else if (strstr(line, "wavelengths")) {
         if (!ds_parser_parse_sampling_params_par(
@@ -1610,10 +1617,10 @@ static bool ds_parser_alloc_scat_plane_fml(DsParserFmlContext *ctx,
     ctx->fml->fmats[i].n_theta = n_theta;
     ctx->fml->fmats[i].phi = ctx->par->scat_planes[i][0];
     ctx->fml->fmats[i].theta = calloc(n_theta, sizeof(double));
-    ctx->fml->fmats[i].f11 = calloc(n_theta, sizeof(Complex));
-    ctx->fml->fmats[i].f12 = calloc(n_theta, sizeof(Complex));
-    ctx->fml->fmats[i].f21 = calloc(n_theta, sizeof(Complex));
-    ctx->fml->fmats[i].f22 = calloc(n_theta, sizeof(Complex));
+    ctx->fml->fmats[i].f11 = calloc(n_theta, sizeof(double complex));
+    ctx->fml->fmats[i].f12 = calloc(n_theta, sizeof(double complex));
+    ctx->fml->fmats[i].f21 = calloc(n_theta, sizeof(double complex));
+    ctx->fml->fmats[i].f22 = calloc(n_theta, sizeof(double complex));
 
     if (!ctx->fml->fmats[i].theta || !ctx->fml->fmats[i].f11 ||
         !ctx->fml->fmats[i].f12 || !ctx->fml->fmats[i].f21 ||
@@ -1645,16 +1652,18 @@ static bool ds_parser_read_values_fml(const char *line,
     size_t i = ctx->current_plane;
     size_t j = ctx->current_theta;
 
+    double f11_re, f11_im, f21_re, f21_im, f12_re, f12_im, f22_re, f22_im;
     if (sscanf(line, "%lf %*f %lf %lf %lf %lf %lf %lf %lf %lf",
-               &ctx->fml->fmats[i].theta[j], &ctx->fml->fmats[i].f11[j].re,
-               &ctx->fml->fmats[i].f11[j].im, &ctx->fml->fmats[i].f21[j].re,
-               &ctx->fml->fmats[i].f21[j].im, &ctx->fml->fmats[i].f12[j].re,
-               &ctx->fml->fmats[i].f12[j].im, &ctx->fml->fmats[i].f22[j].re,
-               &ctx->fml->fmats[i].f22[j].im) != 9) {
+               &ctx->fml->fmats[i].theta[j], &f11_re, &f11_im, &f21_re,
+               &f21_im, &f12_re, &f12_im, &f22_re, &f22_im) != 9) {
         DS_PARSER_SET_ERROR(parser, DS_PARSER_ERR_FORMAT,
                          "Could not parse line %d", parser->line_number);
         return false;
     }
+    ctx->fml->fmats[i].f11[j] = CMPLX(f11_re, f11_im);
+    ctx->fml->fmats[i].f21[j] = CMPLX(f21_re, f21_im);
+    ctx->fml->fmats[i].f12[j] = CMPLX(f12_re, f12_im);
+    ctx->fml->fmats[i].f22[j] = CMPLX(f22_re, f22_im);
 
     if (++ctx->current_theta >= ctx->fml->fmats[i].n_theta) {
         ctx->matrices_allocated++;
