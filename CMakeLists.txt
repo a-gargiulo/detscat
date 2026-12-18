@@ -94,3 +94,11 @@ set_target_properties(detscat_cli PROPERTIES OUTPUT_NAME detscat)
 target_link_libraries(detscat_cli PRIVATE detscat::detscat)
 
 target_compile_options(detscat_cli PRIVATE ${DS_WARNING_FLAGS})
+
+# --- Tests ------------------------------------------------------------------
+
+option(BUILD_TESTING "Build the unit tests" ON)
+if(BUILD_TESTING)
+    enable_testing()
+    add_subdirectory(tests)
+endif()
