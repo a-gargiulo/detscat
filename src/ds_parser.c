@@ -1863,6 +1863,7 @@ bool ds_parser_parse_line(DsParser *parser) {
 bool ds_parser_check_final_state_prt(DsParser *parser,
                                           const char *file_path, void *ctx) {
     assert(parser && ctx);
+    (void)ctx;  /* only checked; the callback signature requires it */
 
     if (!file_path || !*file_path) {
         DS_PARSER_SET_ERROR(parser, DS_PARSER_ERR_INVALID_ARG,
@@ -1912,6 +1913,7 @@ bool ds_parser_check_final_state_prt(DsParser *parser,
 bool ds_parser_check_final_state_par(DsParser *parser,
                                           const char *file_path, void *ctx) {
     assert(parser && ctx);
+    (void)ctx;  /* only checked; the callback signature requires it */
 
     if (!file_path || !*file_path) {
         DS_PARSER_SET_ERROR(parser, DS_PARSER_ERR_INVALID_ARG,

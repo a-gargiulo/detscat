@@ -38,6 +38,11 @@ static bool ds_handle_stream_error(DsParser *parser,
         case DS_PARSER_FML:
             parser_type = "fml";
             break;
+
+        case DS_PARSER_TYPE_COUNT:
+        default:
+            parser_type = "unknown";
+            break;
     }
 
     if (!file_path || !*file_path) {

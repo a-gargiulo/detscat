@@ -267,6 +267,7 @@ static int ds_find_nearest_case_id(DsDdscatCase* cases, int n, double* mean, dou
 
 // --- Public API ---
 bool ds_init(DsError *err) {
+    (void)err;  /* no failure modes yet; kept so callers handle errors from the start */
     ds_log_init_lock();
     ds_banner_print(NULL);
     return true;
@@ -936,8 +937,8 @@ bool ds_simulation_run(DsContext *detscat, DsError *err) {
     const double L_x = dx * (N_x - 1);
     const double L_y = dy * (N_y - 1);
 
-    const int M_tot = M_x * M_y;
-    const int N_tot = N_x * N_y;
+    const size_t M_tot = M_x * M_y;
+    const size_t N_tot = N_x * N_y;
 
     double N_F = (D_a / 2.0) * (D_a / 2.0) / (lam * z);
     ds_log(DS_INFO, "Fresnel Number, N_F = %lf", N_F);
@@ -1123,7 +1124,7 @@ bool ds_simulation_run(DsContext *detscat, DsError *err) {
     }
 
     int rank = 2;
-    int n[] = {N_y, N_x};
+    int n[] = {(int)N_y, (int)N_x};  /* FFTW takes int sizes */
     int howmany = 3;
     const int *inembed = n;
     int istride = 1;
