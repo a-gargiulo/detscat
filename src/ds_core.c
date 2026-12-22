@@ -1016,6 +1016,17 @@ bool ds_simulation_run(DsContext *detscat, DsError *err) {
         XI[i] = -D_a / 2.0 + (i % M_x) * dxi;
         ETA[i] = -D_a / 2.0 + (i / M_x) * deta;
 
+        // Outside the pupil the field is zero: no table lookup there, so a
+        // direction outside the DDSCAT table in an unused grid corner is harmless.
+        if (!ds_pupil(XI[i], ETA[i], D_a / 2.0)) {
+            for (size_t kk = 0; kk < 3; ++kk) {
+                size_t idx = i + kk * M_tot;
+                E_a[idx] = 0.0;
+                prod[idx] = 0.0;
+            }
+            continue;
+        }
+
         DsVec3 r_aperture;
         ds_camera_c2w(&r_aperture, &(DsVec3){XI[i], ETA[i], 0.0}, 
                            &detscat->cam);
@@ -1078,32 +1089,23 @@ bool ds_simulation_run(DsContext *detscat, DsError *err) {
 
         
         // Populate aperture fields 
-        if (ds_pupil(XI[i], ETA[i], D_a / 2.0)) {
-
-            double complex E[3] = {cE_s.x, cE_s.y, cE_s.z};
+        double complex E[3] = {cE_s.x, cE_s.y, cE_s.z};
 
 
-            double qp = DS_PI  * (XI[i] * XI[i] + ETA[i] * ETA[i]) /
-                        (lam * z);
-            double complex exp_qp = cexp(CMPLX(0.0, qp));
+        double qp = DS_PI  * (XI[i] * XI[i] + ETA[i] * ETA[i]) /
+                    (lam * z);
+        double complex exp_qp = cexp(CMPLX(0.0, qp));
 
-            // Lens
-            double lp = - DS_PI  * (XI[i] * XI[i] + ETA[i] * ETA[i]) /
-                        (lam * detscat->cam.intrinsics.f);
-            double complex exp_lp = cexp(CMPLX(0.0, lp));
+        // Lens
+        double lp = - DS_PI  * (XI[i] * XI[i] + ETA[i] * ETA[i]) /
+                    (lam * detscat->cam.intrinsics.f);
+        double complex exp_lp = cexp(CMPLX(0.0, lp));
 
-            for (size_t kk = 0; kk < 3; ++kk) {
-                size_t idx = i + kk * M_tot;
-                E_a[idx] = E[kk];
-                double complex lprod = E_a[idx] * exp_lp;
-                prod[idx] = lprod * exp_qp;
-            }
-        } else {
-            for (size_t kk = 0; kk < 3; ++kk) {
-                size_t idx = i + kk * M_tot;
-                E_a[idx] = 0.0;
-                prod[idx] = 0.0;
-            }
+        for (size_t kk = 0; kk < 3; ++kk) {
+            size_t idx = i + kk * M_tot;
+            E_a[idx] = E[kk];
+            double complex lprod = E_a[idx] * exp_lp;
+            prod[idx] = lprod * exp_qp;
         }
 
     }
