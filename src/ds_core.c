@@ -572,6 +572,18 @@ bool ds_load_data(DsContext *detscat, DsError *err) {
             // sort fmls by azimuthal plane phi
             qsort(new_fml->fmats, new_fml->n_fmats, sizeof(*new_fml->fmats), cmp_phi);
 
+            // The phi lookup (ds_math_bracket_value) needs strictly increasing planes.
+            for (size_t j = 1; j < new_fml->n_fmats; ++j) {
+                if (new_fml->fmats[j].phi <= new_fml->fmats[j - 1].phi) {
+                    DS_SET_ERROR(err, DS_ERR_PARSE,
+                                 "'%s': scattering plane phi = %g appears twice",
+                                 fml_file_path.data, new_fml->fmats[j].phi);
+                    ds_ddscat_fml_free(new_fml);  // also frees new_fml itself
+                    ds_str_free(&fml_file_path);
+                    goto cleanup_ddscat;
+                }
+            }
+
             // store in cache for future reuse
             ds_cache_fml(&fml_cache, &detscat->prt.particles[i].type_id,
                               &detscat->prt.particles[i].case_id,
