@@ -15,7 +15,10 @@ add_executable(test_ddscat test_ddscat.c)
 target_link_libraries(test_ddscat PRIVATE detscat::detscat m)
 target_include_directories(test_ddscat PRIVATE ${PROJECT_SOURCE_DIR}/src)
 target_compile_options(test_ddscat PRIVATE ${DS_WARNING_FLAGS})
-target_compile_definitions(test_ddscat PRIVATE DS_TEST_DATA_DIR="${PROJECT_SOURCE_DIR}/tests/data/")
+# DS_TEST_TMP_DIR: where tests write modified copies of the data files (never tests/data/).
+target_compile_definitions(test_ddscat PRIVATE
+    DS_TEST_DATA_DIR="${PROJECT_SOURCE_DIR}/tests/data/"
+    DS_TEST_TMP_DIR="${CMAKE_CURRENT_BINARY_DIR}/")
 
 add_test(NAME ddscat COMMAND test_ddscat)
 
@@ -23,7 +26,7 @@ add_test(NAME ddscat COMMAND test_ddscat)
 # Optional: need Python 3 with NumPy (not needed to build detscat). Run from the repository
 # root because scene paths are relative to it; outputs go to the build tree.
 set(DS_SCENES single_on_axis three_depths off_axis)
-set(DS_SCENE_REFERENCE_SET before_fixes)
+set(DS_SCENE_REFERENCE_SET current)
 
 find_package(Python3 COMPONENTS Interpreter)
 if(Python3_Interpreter_FOUND)

@@ -307,7 +307,6 @@ bool ds_ddscat_fml_load(const char *fml_file_path, DsDdscatFml *fml,
     DsParserFmlContext ctx = {.magic = DS_FML_MAGIC,
                                    .fml = fml,
                                    .par = par,
-                                   .matrices_allocated = 0,
                                    .current_plane = 0,
                                    .current_theta = 0,
                                    .data_header_found = false,
@@ -333,15 +332,16 @@ bool ds_ddscat_fml_load(const char *fml_file_path, DsDdscatFml *fml,
 
     if (!parser->eof) {
         ds_handle_stream_error(parser, fml_file_path, err);
+        ds_ddscat_fml_free_subset(fml, fml->n_fmats);
         ds_parser_destroy(&parser);
         return false;
-    } else {
-        if (!ctx.data_header_found) {
-            DS_SET_ERROR(err, DS_ERR_PARSE,
-                              "Reached EOF. Did not find any data header.");
-            ds_parser_destroy(&parser);
-            return false;
-        }
+    }
+
+    if (!ds_parser_check_final_state_fml(parser, fml_file_path, &ctx)) {
+        DS_SET_ERROR(err, DS_ERR_PARSE, "Could not parse '%s': %s",
+                          fml_file_path, parser->error_message);
+        ds_parser_destroy(&parser);
+        return false;
     }
 
     ds_parser_destroy(&parser);

@@ -5,11 +5,15 @@ shape (N, N)) for the scenes in `tests/scenes/`, compared by `scripts/scene_test
 max|new − ref| ≤ 1e-10 · max|ref|. Results are bit-identical for any `OMP_NUM_THREADS` and for
 Debug and Release builds on one machine.
 
-- `before_fixes/`: the behaviour of the code before the Phase 1 fixes (known issues in
-  Appendix B of the notes are still present). They only guard against unintended changes in
-  refactoring and cleanup steps. They do **not** mean "correct"; Phase 1 step 10 replaces them
-  with corrected references, and `DS_SCENE_REFERENCE_SET` in `tests/CMakeLists.txt` switches to
-  the new set.
+- `current/` (used by the scene tests, `DS_SCENE_REFERENCE_SET` in `tests/CMakeLists.txt`):
+  the behaviour of the code as of the latest physics fix. Every commit that is meant to change
+  the results regenerates this set in the same commit and says why in the commit message, so
+  the scene tests always pass and every change to them has a stated reason. It does **not**
+  mean "verified against an independent reference" (that is the Mie test, Phase 1 step 7).
+  Generated first after the `.fml` parser fix (rows of every plane after the first were shifted
+  by one per plane), which changed the field by ~73 % of its maximum.
+- `before_fixes/`: the behaviour before any Phase 1 fix, kept for comparison until the end of
+  Phase 1, then deleted. Computed with the misaligned `.fml` tables, so it was never correct.
 
 Regenerate a set (only when a change is meant to alter the results; say so in the commit):
 
@@ -18,4 +22,5 @@ Regenerate a set (only when a change is meant to alter the results; say so in th
 
 The full-size baseline of `examples/basic` (501/2001 grids, `data/spheres`, 44 MB) is kept
 outside the repository in `~/Development/detscat-baseline/`; it was the check for Phase 0
-steps that had to leave `examples/basic` byte-identical.
+steps that had to leave `examples/basic` byte-identical. It also predates the `.fml` parser
+fix, so it is out of date.

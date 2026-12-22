@@ -47,6 +47,7 @@
  *    - ds_parser_alloc_scat_plane_fml
  *    - ds_parser_read_values_fml
  *    - ds_parser_next_scat_plane_fml
+ *    - ds_parser_check_final_state_fml
  *    - ds_parser_parse_line_fml
  *
  *
@@ -1586,6 +1587,17 @@ static bool ds_parser_alloc_scat_plane_fml(DsParserFmlContext *ctx,
     return true;
 }
 
+static bool ds_parser_next_scat_plane_fml(DsParserFmlContext *ctx) {
+    assert(ctx);
+
+    if (++ctx->current_plane < ctx->fml->n_fmats) {
+        ctx->state = DS_FML_STATE_ALLOC_SCAT_PLANE;
+    } else {
+        ctx->state = DS_FML_STATE_DONE;
+    }
+    return true;
+}
+
 static bool ds_parser_read_values_fml(const char *line,
                                            DsParserFmlContext *ctx,
                                            DsParser *parser) {
@@ -1614,22 +1626,12 @@ static bool ds_parser_read_values_fml(const char *line,
     ctx->fml->fmats[i].f12[j] = CMPLX(f12_re, f12_im);
     ctx->fml->fmats[i].f22[j] = CMPLX(f22_re, f22_im);
 
+    // Plane full: move on now, so the next line is read as the next plane's
+    // first row (it used to be consumed by a separate state and lost).
     if (++ctx->current_theta >= ctx->fml->fmats[i].n_theta) {
-        ctx->matrices_allocated++;
-        ctx->state = DS_FML_STATE_NEXT_SCAT_PLANE;
+        ds_parser_next_scat_plane_fml(ctx);
     }
 
-    return true;
-}
-
-static bool ds_parser_next_scat_plane_fml(DsParserFmlContext *ctx) {
-    assert(ctx);
-
-    if (++ctx->current_plane < ctx->fml->n_fmats) {
-        ctx->state = DS_FML_STATE_ALLOC_SCAT_PLANE;
-    } else {
-        ctx->state = DS_FML_STATE_DONE;
-    }
     return true;
 }
 
@@ -1665,17 +1667,19 @@ static bool ds_parser_parse_line_fml(DsParserFmlContext *ctx,
                 goto error_cleanup;
             return true;
 
-        case DS_FML_STATE_NEXT_SCAT_PLANE:
-            ds_parser_next_scat_plane_fml(ctx);
-            return true;
-
         case DS_FML_STATE_DONE:
-            return true;
+            DS_PARSER_SET_ERROR(parser, DS_PARSER_ERR_FORMAT,
+                             "Line %d: data after the last scattering plane "
+                             "(%zu planes expected from the .par file)",
+                             parser->line_number, ctx->fml->n_fmats);
+            goto error_cleanup;
     }
     return false;  // should not reach
 
 error_cleanup:
-    ds_ddscat_fml_free_subset(ctx->fml, ctx->matrices_allocated);
+    // fmats is calloc'ed, so planes not reached yet hold NULL pointers: freeing
+    // all n_fmats also frees a partly allocated or partly read plane.
+    ds_ddscat_fml_free_subset(ctx->fml, ctx->fml->n_fmats);
     return false;
 }
 
@@ -1938,6 +1942,42 @@ bool ds_parser_check_final_state_par(DsParser *parser,
                          "Expected %zu scattering planes but got %zu",
                          ctxt->par->n_scat_planes, ctxt->scat_planes_parsed);
         ds_ddscat_par_free_subset(ctxt->par, ctxt->components_allocated);
+        return false;
+    }
+
+    return true;
+}
+
+bool ds_parser_check_final_state_fml(DsParser *parser,
+                                          const char *file_path, void *ctx) {
+    assert(parser && ctx);
+    (void)ctx;  /* only checked; the callback signature requires it */
+
+    if (!file_path || !*file_path) {
+        DS_PARSER_SET_ERROR(parser, DS_PARSER_ERR_INVALID_ARG,
+                         "Function argument 'file_path' is invalid");
+        return false;
+    }
+
+    assert(expected_magic[DS_PARSER_FML] == *(uint32_t *)parser->context);
+    DsParserFmlContext *ctxt =
+        (DsParserFmlContext *)(parser->context);
+
+    if (!ctxt->data_header_found) {
+        DS_PARSER_SET_ERROR(parser, DS_PARSER_ERR_FORMAT,
+                         "Reached EOF. Did not find any data header.");
+        return false;
+    }
+
+    if (ctxt->state != DS_FML_STATE_DONE) {
+        size_t rows = ctxt->state == DS_FML_STATE_READ_VALUES
+                          ? ctxt->current_theta
+                          : 0;
+        DS_PARSER_SET_ERROR(parser, DS_PARSER_ERR_FORMAT,
+                         "Unexpected end of file: %zu of %zu scattering planes "
+                         "complete, %zu rows of the next one",
+                         ctxt->current_plane, ctxt->fml->n_fmats, rows);
+        ds_ddscat_fml_free_subset(ctxt->fml, ctxt->fml->n_fmats);
         return false;
     }
 

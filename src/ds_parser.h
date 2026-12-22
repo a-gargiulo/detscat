@@ -91,7 +91,6 @@ typedef enum {
     DS_FML_STATE_ALLOC_FMATS,
     DS_FML_STATE_ALLOC_SCAT_PLANE,
     DS_FML_STATE_READ_VALUES,
-    DS_FML_STATE_NEXT_SCAT_PLANE,
     DS_FML_STATE_DONE
 } DsParserFmlState;
 
@@ -136,7 +135,6 @@ typedef struct {
     DsParserFmlState state;
     size_t current_plane;
     size_t current_theta;
-    size_t matrices_allocated;
     bool data_header_found;
 } DsParserFmlContext;
 
@@ -183,6 +181,9 @@ bool ds_parser_check_final_state_prt(DsParser *parser,
                                           const char *file_path, void *ctx);
 
 bool ds_parser_check_final_state_par(DsParser *parser,
+                                          const char *file_path, void *ctx);
+
+bool ds_parser_check_final_state_fml(DsParser *parser,
                                           const char *file_path, void *ctx);
 
 /* --------------------------------------------------------------------------
