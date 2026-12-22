@@ -18,6 +18,8 @@ static void test_par_single_wavelength_many_orientations(void);
 static void test_fml_planes_aligned(void);
 static void test_fml_truncated_rejected(void);
 static void test_fml_extra_row_rejected(void);
+static void test_fml_missing_row_rejected(void);
+static void test_fml_nonfinite_rejected(void);
 
 int main(void) {
     DsError *err = ds_error_create();
@@ -28,6 +30,8 @@ int main(void) {
     DS_RUN(test_fml_planes_aligned);
     DS_RUN(test_fml_truncated_rejected);
     DS_RUN(test_fml_extra_row_rejected);
+    DS_RUN(test_fml_missing_row_rejected);
+    DS_RUN(test_fml_nonfinite_rejected);
 
     ds_shutdown();
     ds_error_destroy(&err);
@@ -84,6 +88,7 @@ static void test_par_single_wavelength_many_orientations(void) {
 
 #define TEST_SPHERE_DIR DS_TEST_DATA_DIR "test_sphere/"
 #define TEST_SPHERE_FML TEST_SPHERE_DIR "w000r000k000.fml"
+#define TEST_SPHERE_HEADER_LINES 29
 
 /* Load an .fml with the test_sphere .par. Returns the table (free with ds_ddscat_fml_free)
  * or NULL if loading failed. */
@@ -173,6 +178,27 @@ static void test_fml_truncated_rejected(void) {
 static void test_fml_extra_row_rejected(void) {
     const char *path = DS_TEST_TMP_DIR "fml_extra_row.fml";
     DS_CHECK(write_modified_fml(path, 0, NULL, false, true));
+    DsDdscatFml *fml = load_test_sphere_fml(path);
+    DS_CHECK(fml == NULL);
+    if (fml) ds_ddscat_fml_free(fml);
+}
+
+/* A missing row inside a plane shifts every later row: the theta check must catch it. */
+static void test_fml_missing_row_rejected(void) {
+    const char *path = DS_TEST_TMP_DIR "fml_missing_row.fml";
+    DS_CHECK(write_modified_fml(path, TEST_SPHERE_HEADER_LINES + 50, NULL, false, false));
+    DsDdscatFml *fml = load_test_sphere_fml(path);
+    DS_CHECK(fml == NULL);
+    if (fml) ds_ddscat_fml_free(fml);
+}
+
+/* sscanf reads "nan" as a valid double; the parser must reject it. */
+static void test_fml_nonfinite_rejected(void) {
+    const char *path = DS_TEST_TMP_DIR "fml_nonfinite.fml";
+    DS_CHECK(write_modified_fml(path, TEST_SPHERE_HEADER_LINES + 1,
+                                "   0.0   0.0        nan  3.747E+00  0.0  0.0  0.0  0.0  "
+                                "4.737E+00  3.747E+00",
+                                false, false));
     DsDdscatFml *fml = load_test_sphere_fml(path);
     DS_CHECK(fml == NULL);
     if (fml) ds_ddscat_fml_free(fml);

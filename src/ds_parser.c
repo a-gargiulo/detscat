@@ -1521,7 +1521,9 @@ static bool ds_parser_find_header_fml(const char *line,
         return false;
     }
 
-    if (strstr(line, "Re")) {
+    // Column header written by DDSCAT's writefml.f90 (format 9050):
+    // " theta   phi  Re(f_11)   Im(f_11) ..."
+    if (strncmp(line, "theta", 5) == 0 && strstr(line, "Re(f_11)")) {
         ctx->data_header_found = true;
         ctx->state = DS_FML_STATE_ALLOC_FMATS;
     }
@@ -1555,14 +1557,32 @@ static bool ds_parser_alloc_scat_plane_fml(DsParserFmlContext *ctx,
     double range = ctx->par->scat_planes[i][2] - ctx->par->scat_planes[i][1];
     double step = ctx->par->scat_planes[i][3];
 
-    size_t n_theta;
-
     if (step <= 0.0 || range < 0.0) {
         DS_PARSER_SET_ERROR(parser, DS_PARSER_ERR_FORMAT,
                          "Invalid step/range for plane %zu", i + 1);
         return false;
     }
-    n_theta = (size_t)(range / step) + 1;
+
+    // Round, do not truncate: range/step = 89.99999... must give 90 steps, not 89.
+    double n_steps = round(range / step);
+    if (fabs(range / step - n_steps) > 1e-9 * fmax(1.0, n_steps)) {
+        DS_PARSER_SET_ERROR(parser, DS_PARSER_ERR_FORMAT,
+                         "Plane %zu: theta range %g to %g is not a whole number "
+                         "of steps %g",
+                         i + 1, ctx->par->scat_planes[i][1],
+                         ctx->par->scat_planes[i][2], step);
+        return false;
+    }
+    // The table lookup brackets theta between two nodes (ds_math_bracket_value).
+    if (n_steps < 1.0) {
+        DS_PARSER_SET_ERROR(parser, DS_PARSER_ERR_FORMAT,
+                         "Plane %zu: at least two theta values are needed, "
+                         "theta range is %g to %g",
+                         i + 1, ctx->par->scat_planes[i][1],
+                         ctx->par->scat_planes[i][2]);
+        return false;
+    }
+    size_t n_theta = (size_t)n_steps + 1;
 
     ctx->fml->fmats[i].n_theta = n_theta;
     ctx->fml->fmats[i].phi = ctx->par->scat_planes[i][0];
@@ -1613,14 +1633,43 @@ static bool ds_parser_read_values_fml(const char *line,
     size_t i = ctx->current_plane;
     size_t j = ctx->current_theta;
 
+    double theta, phi;
     double f11_re, f11_im, f21_re, f21_im, f12_re, f12_im, f22_re, f22_im;
-    if (sscanf(line, "%lf %*f %lf %lf %lf %lf %lf %lf %lf %lf",
-               &ctx->fml->fmats[i].theta[j], &f11_re, &f11_im, &f21_re,
-               &f21_im, &f12_re, &f12_im, &f22_re, &f22_im) != 9) {
+    if (sscanf(line, "%lf %lf %lf %lf %lf %lf %lf %lf %lf %lf", &theta, &phi,
+               &f11_re, &f11_im, &f21_re, &f21_im, &f12_re, &f12_im, &f22_re,
+               &f22_im) != 10) {
         DS_PARSER_SET_ERROR(parser, DS_PARSER_ERR_FORMAT,
                          "Could not parse line %d", parser->line_number);
         return false;
     }
+
+    // Each row must be the one the .par file predicts: plane i, theta index j.
+    // DDSCAT prints the angles with one decimal (writefml.f90, format 2F6.1),
+    // so they can differ from the exact value by up to 0.05 deg.
+    const double angle_tol = 0.05 + 1e-9;
+    double theta_expected = ctx->par->scat_planes[i][1] +
+                            (double)j * ctx->par->scat_planes[i][3];
+    double phi_expected = ctx->fml->fmats[i].phi;
+    if (fabs(theta - theta_expected) > angle_tol ||
+        fabs(phi - phi_expected) > angle_tol) {
+        DS_PARSER_SET_ERROR(parser, DS_PARSER_ERR_FORMAT,
+                         "Line %d: (theta, phi) = (%g, %g), expected (%g, %g) "
+                         "from the .par file (plane %zu, row %zu)",
+                         parser->line_number, theta, phi, theta_expected,
+                         phi_expected, i + 1, j + 1);
+        return false;
+    }
+
+    if (!isfinite(f11_re) || !isfinite(f11_im) || !isfinite(f21_re) ||
+        !isfinite(f21_im) || !isfinite(f12_re) || !isfinite(f12_im) ||
+        !isfinite(f22_re) || !isfinite(f22_im)) {
+        DS_PARSER_SET_ERROR(parser, DS_PARSER_ERR_FORMAT,
+                         "Line %d: non-finite amplitude", parser->line_number);
+        return false;
+    }
+
+    // Store the exact angle, not the rounded one from the file.
+    ctx->fml->fmats[i].theta[j] = theta_expected;
     ctx->fml->fmats[i].f11[j] = CMPLX(f11_re, f11_im);
     ctx->fml->fmats[i].f21[j] = CMPLX(f21_re, f21_im);
     ctx->fml->fmats[i].f12[j] = CMPLX(f12_re, f12_im);
