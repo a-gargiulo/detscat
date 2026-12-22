@@ -86,10 +86,6 @@ static void complexvec3_print(const DsCVec3 *v) {
            creal(v->y), cimag(v->y), creal(v->z), cimag(v->z));
 }
 
-static void str_print(const DsStr *s) {
-    printf("\"%s\"", s->data);
-}
-
 static bool find_type_index(const DsPrt *prt, const char *type_id,
                             size_t *out_idx) {
     for (size_t j = 0; j < prt->n_types; ++j) {

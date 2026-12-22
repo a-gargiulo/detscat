@@ -11,7 +11,6 @@
  *    - ds_parser_parse_double_cfg
  *    - ds_parser_parse_int_cfg
  *    - ds_parser_parse_vec3_cfg
- *    - ds_parser_parse_cplx_vec3_cfg
  *    - ds_parser_parse_cplx_cfg
  *    - ds_parser_parse_str_cfg
  *    - ds_parser_split_key_value_cfg
@@ -20,7 +19,6 @@
  *
  *    // PRT
  *    - ds_parser_parse_double_prt
- *    - ds_parser_parse_int_prt
  *    - ds_parser_parse_type_prt
  *    - ds_parser_parse_particle_prt
  *    - ds_parser_wait_prt
@@ -235,36 +233,6 @@ static bool ds_parser_parse_vec3_cfg(const char *value, DsVec3 *out,
         return false;
     }
 
-    return true;
-}
-
-static bool ds_parser_parse_cplx_vec3_cfg(const char *value,
-                                               DsCVec3 *out,
-                                               DsParser *parser,
-                                               const char *key) {
-    assert(parser && out);
-
-    if (!value || !*value || !key || !*key) {
-        DS_PARSER_SET_ERROR(parser, DS_PARSER_ERR_INVALID_ARG,
-                         "Invalid or empty key/value provided at line %d",
-                         parser->line_number);
-
-        return false;
-    }
-
-    double x_re, x_im, y_re, y_im, z_re, z_im;
-    int matched = sscanf(
-        value, "[ [ %lf , %lf ] , [ %lf , %lf ] , [ %lf , %lf ] ]", &x_re,
-        &x_im, &y_re, &y_im, &z_re, &z_im);
-    if (matched != 6) {
-        DS_PARSER_SET_ERROR(
-            parser, DS_PARSER_ERR_FORMAT,
-            "Invalid format for '%s' at line %d: expected a complex vec3", key,
-            parser->line_number);
-        return false;
-    }
-
-    *out = (DsCVec3){CMPLX(x_re, x_im), CMPLX(y_re, y_im), CMPLX(z_re, z_im)};
     return true;
 }
 
@@ -490,47 +458,6 @@ static bool ds_parser_parse_double_prt(const char *str, double *out,
     }
 
     *out = val;
-
-    return true;
-}
-
-static bool ds_parser_parse_int_prt(const char *str, int *out,
-                                         DsParser *parser) {
-    assert(parser && out);
-
-    if (!str || !*str) {
-        DS_PARSER_SET_ERROR(parser, DS_PARSER_ERR_FORMAT,
-                         "Invalid or empty value string provided at line %d",
-                         parser->line_number);
-        return false;
-    }
-
-    errno = 0;
-    char *endptr = NULL;
-    long val = strtol(str, &endptr, 10);
-
-    if ((val == LONG_MAX || val == LONG_MIN) && errno == ERANGE) {
-        DS_PARSER_SET_ERROR(parser, DS_PARSER_ERR_RANGE,
-                         "Overflow/underflow parsing at line %d",
-                         parser->line_number);
-        return false;
-    }
-
-    if (endptr == str || *endptr != '\0') {
-        DS_PARSER_SET_ERROR(parser, DS_PARSER_ERR_FORMAT,
-                         "Invalid format at line %d: expected an integer",
-                         parser->line_number);
-        return false;
-    }
-
-    if (val > INT_MAX || val < INT_MIN) {
-        DS_PARSER_SET_ERROR(parser, DS_PARSER_ERR_RANGE,
-                         "Integer value out of range for at line %d",
-                         parser->line_number);
-        return false;
-    }
-
-    *out = (int)val;
 
     return true;
 }
