@@ -17,11 +17,13 @@ struct DsError {
 void ds_error_set(DsError *err, const char *src, const char *func,
                   int lineno, DsStatus status, const char *fmt, ...);
 
-#define DS_SET_ERROR(err, status, fmt, ...)                                    \
+/* DS_SET_ERROR(err, status, fmt, args...): the format string is the first variadic argument,
+ * so a message without arguments is valid ISO C (no GNU ##__VA_ARGS__ needed). */
+#define DS_SET_ERROR(err, status, ...)                                         \
     do {                                                                       \
         if ((err)) {                                                           \
-            ds_error_set((err), __FILE__, __func__, __LINE__, (status), (fmt), \
-                         ##__VA_ARGS__);                                       \
+            ds_error_set((err), __FILE__, __func__, __LINE__, (status),        \
+                         __VA_ARGS__);                                         \
         }                                                                      \
     } while (0)
 

@@ -190,11 +190,13 @@ bool ds_parser_check_final_state_par(DsParser *parser,
  * -------------------------------------------------------------------------- */
 const char *ds_parser_type_repr(DsParserType type);
 
-#define DS_PARSER_SET_ERROR(parser, sts, fmt, ...)                            \
+/* DS_PARSER_SET_ERROR(parser, status, fmt, args...): the format string is the first variadic
+ * argument (ISO C, no GNU ##__VA_ARGS__). */
+#define DS_PARSER_SET_ERROR(parser, sts, ...)                                  \
     do {                                                                   \
         (parser)->status = (sts);                                          \
         snprintf((parser)->error_message, sizeof((parser)->error_message), \
-                 fmt, ##__VA_ARGS__);                                      \
+                 __VA_ARGS__);                                             \
     } while (0)
 
 #endif  // DS_PARSER_H
