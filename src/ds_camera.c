@@ -47,18 +47,6 @@ bool ds_camera_init(DsCamera *cam, const DsConfig *cfg, const DsTransform *glob_
     ds_vec3_scale(&cam->extrinsics.translation, &cam_cntr_rot2, -1);
 
 
-    // TEST
-    FILE *fb = fopen("basis.txt", "a");
-    fprintf(fb, "%lf %lf %lf\n%lf %lf %lf\n%lf %lf %lf\n",
-            cam->extrinsics.rotation.m11, cam->extrinsics.rotation.m12, cam->extrinsics.rotation.m13,
-            cam->extrinsics.rotation.m21, cam->extrinsics.rotation.m22, cam->extrinsics.rotation.m23,
-            cam->extrinsics.rotation.m31, cam->extrinsics.rotation.m32, cam->extrinsics.rotation.m33);
-    fprintf(fb, "%lf %lf %lf\n", cam->extrinsics.translation.x, cam->extrinsics.translation.y, cam->extrinsics.translation.z);
-    fclose(fb);
-
-
-
-
     // Camera intrinsics
     cam->intrinsics.f = cfg->focal_length_mm * DS_CONST_MM2M;
     cam->intrinsics.p_x = cfg->sensor_width_mm * DS_CONST_MM2M / cfg->sensor_resolution_x_px;

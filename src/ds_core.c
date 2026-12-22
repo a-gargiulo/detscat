@@ -356,24 +356,6 @@ bool ds_load_data(DsContext *detscat, DsError *err) {
                                sizeof(DsPrtParticle),
                                offsetof(DsPrtParticle, position));
 
-    // TEST
-    // ---
-    FILE *fp = fopen("positions.txt", "w");
-
-    for (size_t i = 0; i < detscat->prt.n_particles; ++i) {
-        fprintf(fp, "%lf %lf %lf\n",
-                detscat->prt.particles[i].position.x,
-                detscat->prt.particles[i].position.y,
-                detscat->prt.particles[i].position.z);
-    }
-    fprintf(fp, "%lf %lf %lf\n",
-            centroid.x,
-            centroid.y,
-            centroid.z);
-    fclose(fp);
-    //---
-
-
     DsVec3 xprime, yprime, zprime;
     ds_vec3_basis_from_dir(&xprime, &yprime, &zprime,
                              &detscat->cfg.light_source_direction,
@@ -389,35 +371,6 @@ bool ds_load_data(DsContext *detscat, DsError *err) {
                           detscat->prt.n_particles,
                           &detscat->transform.translation,
                           &detscat->transform.rotation);
-
-    // TEST ROTATIONS
-
-    DsVec3 tunnel_basis[3] = {{1, 0, 0}, {0, 1, 0}, {0, 0, 1}};
-    DsVec3 world_basis[3];
-
-    FILE *fb = fopen("basis.txt", "w");
-    for (size_t i = 0; i < 3; ++i) {
-        fprintf(fb, "%lf %lf %lf\n", tunnel_basis[i].x, tunnel_basis[i].y, tunnel_basis[i].z);
-    }
-    DsMat3 test_rotmat;
-    ds_mat3_transpose(&test_rotmat, &detscat->transform.rotation);
-    for (size_t i = 0; i < 3; ++i) {
-        // ds_vec3_sub(&world_basis[i], &tunnel_basis[i], &detscat->transform.translation)
-        ds_mat3_mul_vec3(&world_basis[i], &test_rotmat, &tunnel_basis[i]);
-        ds_vec3_normalize(&world_basis[i], &world_basis[i]);
-        fprintf(fb, "%lf %lf %lf\n", world_basis[i].x, world_basis[i].y, world_basis[i].z);
-    }
-    fprintf(fb, "%lf %lf %lf\n%lf %lf %lf\n%lf %lf %lf\n",
-            detscat->transform.rotation.m11, detscat->transform.rotation.m12, detscat->transform.rotation.m13,
-            detscat->transform.rotation.m21, detscat->transform.rotation.m22, detscat->transform.rotation.m23,
-            detscat->transform.rotation.m31, detscat->transform.rotation.m32, detscat->transform.rotation.m33);
-    fprintf(fb, "%lf %lf %lf\n", detscat->transform.translation.x, detscat->transform.translation.y, detscat->transform.translation.z);
-    fclose(fb);
-
-
-
-
-
 
     // DDSCAT
     DsFmlCache fml_cache = {0};
@@ -1015,12 +968,6 @@ bool ds_simulation_run(DsContext *detscat, DsError *err) {
         double phi = atan2(k_s.z, k_s.y) * 180.0 / DS_PI;
         double theta = acos(k_s.x / k) * 180.0 / DS_PI;
 
-        if (i == 0) {
-            printf("Sample point\n");
-            printf("%lf %lf %lf\n", XI[i], ETA[i], 0.0);
-            printf("%lf %lf %lf\n", r_aperture.x, r_aperture.y, r_aperture.z);
-            printf("%lf %lf\n", theta * DS_PI / 180.0, phi * DS_PI / 180.0);
-        }
 
 
 
