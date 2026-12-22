@@ -14,6 +14,9 @@
 bool ds_cfg_init(DsConfig *cfg, DsError *err) {
     assert(cfg);
 
+    cfg->aperture_grid_size = DS_CFG_APERTURE_GRID_SIZE_DEFAULT;
+    cfg->fft_grid_size = DS_CFG_FFT_GRID_SIZE_DEFAULT;
+
     if (!ds_str_init(&cfg->particles_file_path) ||
         !ds_str_reserve(&cfg->particles_file_path, DS_CFG_PATH_INIT)) {
         ds_cfg_free(cfg);

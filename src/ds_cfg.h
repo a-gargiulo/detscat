@@ -33,10 +33,17 @@ typedef struct {
     int            sensor_resolution_x_px;
     int            sensor_resolution_y_px;
 
+    // Grids (samples per side; optional, defaults in ds_cfg_init)
+    int            aperture_grid_size;  // aperture field, M_x = M_y
+    int            fft_grid_size;       // zero-padded FFT grid, N_x = N_y
+
     // Output
     bool           write_fields;  // aperture_field.npy, intensity.npy
 
 } DsConfig;
+
+#define DS_CFG_APERTURE_GRID_SIZE_DEFAULT 501
+#define DS_CFG_FFT_GRID_SIZE_DEFAULT 2001
 
 bool ds_cfg_init(DsConfig *cfg, DsError *err);
 void ds_cfg_free(DsConfig *cfg);

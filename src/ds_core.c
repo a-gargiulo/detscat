@@ -911,11 +911,20 @@ bool ds_simulation_run(DsContext *detscat, DsError *err) {
 
     const double D_a = detscat->cam.intrinsics.f / detscat->cam.f_number;
 
-    const size_t M_x = 501;
-    const size_t M_y = 501;
- 
-    const size_t N_x = 2001;
-    const size_t N_y = 2001;
+    const int M_cfg = detscat->cfg.aperture_grid_size;
+    const int N_cfg = detscat->cfg.fft_grid_size;
+    if (M_cfg < 2 || N_cfg < M_cfg) {
+        DS_SET_ERROR(err, DS_ERR_RANGE,
+                          "Grid sizes must satisfy 2 <= aperture_grid_size "
+                          "(%d) <= fft_grid_size (%d)", M_cfg, N_cfg);
+        return false;
+    }
+
+    const size_t M_x = (size_t)M_cfg;
+    const size_t M_y = (size_t)M_cfg;
+
+    const size_t N_x = (size_t)N_cfg;
+    const size_t N_y = (size_t)N_cfg;
 
 
     const double dxi = D_a / (M_x - 1);

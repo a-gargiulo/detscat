@@ -410,6 +410,12 @@ static bool ds_parser_handle_key_cfg(const char *key, const char *value,
     } else if (strcmp(key, "sensor_resolution_y_px") == 0) {
         return ds_parser_parse_int_cfg(value, &cfg->sensor_resolution_y_px,
                                             parser, key);
+    } else if (strcmp(key, "aperture_grid_size") == 0) {
+        return ds_parser_parse_int_cfg(value, &cfg->aperture_grid_size,
+                                            parser, key);
+    } else if (strcmp(key, "fft_grid_size") == 0) {
+        return ds_parser_parse_int_cfg(value, &cfg->fft_grid_size, parser,
+                                            key);
     } else if (strcmp(key, "write_fields") == 0) {
         return ds_parser_parse_bool_cfg(value, &cfg->write_fields, parser,
                                              key);
