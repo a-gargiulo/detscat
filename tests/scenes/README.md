@@ -14,6 +14,10 @@ M = 101, FFT grid N = 256, `write_fields = true`. Particles: `tests/data/test_sp
 | `three_depths` | (0, 0, −500), (100, 50, 0), (−100, −50, 500): near the axis, at three depths |
 | `off_axis` | (300, 0, 0), (0, 300, 0), (−200, −200, 0), (250, −150, 0): one object plane |
 
+`out_of_table` is not compared with references: it uses `tests/data/test_sphere_phi90` (φ = 0°–88°)
+with the same camera, so part of the pupil (φ up to ≈ 92°) is outside the table, and the ctest test
+`scene_out_of_table_error` passes only if detscat stops with the range error.
+
 The image distance in the current code comes from |camera position| (known issue 2), so the
 lab origin acts as the focus and the camera must be farther than f from it.
 

@@ -30,3 +30,14 @@ cd build && ./detscat ../examples/basic/detscat.cfg
 ```
 
 The image is written to `build/test.pgm`.
+
+## Current status: stops with a range error
+
+Since lookups outside the DDSCAT tables became errors (Phase 1), this example
+stops with "outside its DDSCAT table": the camera sees the cloud at
+φ ≈ −86° (= 274°), while `data/spheres` covers only φ = 0°–90°. Before, the
+amplitudes there were extrapolated from the φ = 0° and 2° planes. The image was
+not meaningful anyway: the image distance comes from |camera position| < f
+(−481 m, known issue 2). Phase 1 steps 1.4 (explicit focus distance) and
+1.5/2.2 (DDSCAT data covering the camera direction) give the example valid
+inputs again.

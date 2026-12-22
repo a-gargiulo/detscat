@@ -87,6 +87,26 @@ bool ds_ddscat_par_load(const char *par_file_path,
 bool ds_ddscat_fml_load(const char *fml_file_path, DsDdscatFml *fml,
                              DsDdscatParams *par, DsError *err);
 
-DsCMat2 ds_ddscat_get_fmatrix(const DsDdscatFml *fml, double phi, double theta);
+/**
+ * Amplitude matrix f_ml for one scattering direction, interpolated from a DDSCAT table.
+ *
+ * Angles in degrees, in the DDSCAT lab frame (= calculation frame): theta measured from
+ * +x, phi = atan2(k_z, k_y) (Eq. 5). Interpolation is linear in real and imaginary parts,
+ * first in theta within the two bracketing planes, then in phi. Never extrapolates.
+ *
+ * phi is wrapped into the table's period [phi_min, phi_min + 360) when it lies outside
+ * [phi_min, phi_max]; a part of the period without planes (e.g. a 0..88 deg table) stays
+ * outside. A table with a single plane is valid only at that plane's phi. Angles within
+ * 1e-9 deg of a table end count as on it (round-off from acos/atan2).
+ *
+ * @param fml    Table with n_fmats >= 1 planes sorted by strictly increasing phi, each
+ *               with strictly increasing theta (as loaded and sorted by ds_load_data).
+ * @param phi    Azimuth of the scattering direction, any finite value.
+ * @param theta  Polar angle of the scattering direction.
+ * @param F      Out: dimensionless f_11, f_12, f_21, f_22. Unchanged on failure.
+ * @return false if theta or phi is not finite or lies outside the table.
+ */
+bool ds_ddscat_get_fmatrix(const DsDdscatFml *fml, double phi, double theta,
+                           DsCMat2 *F);
 
 #endif  // DS_DDSCAT_H

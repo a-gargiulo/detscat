@@ -5,6 +5,7 @@
 #include <math.h>
 #include <stddef.h>
 #include <string.h>
+#include <stdint.h>
 
 #include "ds_base.h"
 
@@ -491,41 +492,26 @@ void ds_mat3_from_rows(DsMat3 *mout, const DsVec3 *x, const DsVec3 *y, const DsV
 }
 
 
-void ds_math_bracket_value(const void *arr, size_t n, size_t stride, size_t var_offset, double target, size_t *idx_low, size_t *idx_high)
+bool ds_math_bracket_value(const void *arr, size_t n, size_t stride, size_t var_offset, double target, size_t *idx_low, size_t *idx_high)
 {
     assert(arr && idx_low && idx_high);
+    assert(n >= 2);
+    assert(isfinite(target));
 
+    const unsigned char *data = (const unsigned char *)arr;
 
-    unsigned char *data = (unsigned char *)arr;
-
-
-    if (n < 2) {
-        // Not enough points to bracket
-        *idx_low = *idx_high = 0;
-        return;
-    }
-
-    // Clamp target to the array bounds
-    // if (target <= arr[0]) {
-    if (target <= *(double *)(data + 0 * stride + var_offset)) {
-        *idx_low = 0;
-        *idx_high = 1;
-        return;
-    }
-    // if (target >= arr[n-1]) {
-    if (target >= *(double *)(data + (n-1) * stride + var_offset)) {
-        *idx_low = n-2;
-        *idx_high = n-1;
-        return;
-    }
+    if ((target < *(const double *)(data + var_offset)) ||
+        (target > *(const double *)(data + (n-1) * stride + var_offset))) {
+        *idx_low = *idx_high = SIZE_MAX;
+        return false;
+    } 
 
     // Binary search
     size_t low = 0;
     size_t high = n - 1;
     while (high - low > 1) {
         size_t mid = (low + high) / 2;
-        // if (target < arr[mid])
-        if (target < *(double *)(data + mid * stride + var_offset))
+        if (target < *(const double *)(data + mid * stride + var_offset))
             high = mid;
         else
             low = mid;
@@ -533,6 +519,8 @@ void ds_math_bracket_value(const void *arr, size_t n, size_t stride, size_t var_
 
     *idx_low = low;
     *idx_high = high;
+
+    return true;
 }
 
 

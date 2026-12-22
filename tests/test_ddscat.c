@@ -20,6 +20,12 @@ static void test_fml_truncated_rejected(void);
 static void test_fml_extra_row_rejected(void);
 static void test_fml_missing_row_rejected(void);
 static void test_fml_nonfinite_rejected(void);
+static void test_fmatrix_exact_at_nodes(void);
+static void test_fmatrix_linear_between_nodes(void);
+static void test_fmatrix_phi_wraps(void);
+static void test_fmatrix_outside_theta_rejected(void);
+static void test_fmatrix_partial_phi_table(void);
+static void test_fmatrix_single_plane(void);
 
 int main(void) {
     DsError *err = ds_error_create();
@@ -32,6 +38,12 @@ int main(void) {
     DS_RUN(test_fml_extra_row_rejected);
     DS_RUN(test_fml_missing_row_rejected);
     DS_RUN(test_fml_nonfinite_rejected);
+    DS_RUN(test_fmatrix_exact_at_nodes);
+    DS_RUN(test_fmatrix_linear_between_nodes);
+    DS_RUN(test_fmatrix_phi_wraps);
+    DS_RUN(test_fmatrix_outside_theta_rejected);
+    DS_RUN(test_fmatrix_partial_phi_table);
+    DS_RUN(test_fmatrix_single_plane);
 
     ds_shutdown();
     ds_error_destroy(&err);
@@ -90,13 +102,13 @@ static void test_par_single_wavelength_many_orientations(void) {
 #define TEST_SPHERE_FML TEST_SPHERE_DIR "w000r000k000.fml"
 #define TEST_SPHERE_HEADER_LINES 29
 
-/* Load an .fml with the test_sphere .par. Returns the table (free with ds_ddscat_fml_free)
- * or NULL if loading failed. */
-static DsDdscatFml *load_test_sphere_fml(const char *fml_path) {
+/* Load an .fml with the given .par. Returns the table (free with ds_ddscat_fml_free) or
+ * NULL if loading failed. */
+static DsDdscatFml *load_fml(const char *par_path, const char *fml_path) {
     DsError *err = ds_error_create();
     DsDdscatParams par = {0};
     DsDdscatFml *fml = calloc(1, sizeof(*fml));
-    bool ok = fml && ds_ddscat_par_load(TEST_SPHERE_DIR "ddscat.par", &par, err) &&
+    bool ok = fml && ds_ddscat_par_load(par_path, &par, err) &&
               ds_ddscat_fml_load(fml_path, fml, &par, err);
     if (!ok) {
         free(fml);  // a failed load has already freed the planes
@@ -105,6 +117,11 @@ static DsDdscatFml *load_test_sphere_fml(const char *fml_path) {
     ds_ddscat_par_free(&par);
     ds_error_destroy(&err);
     return fml;
+}
+
+/* Load an .fml with the test_sphere .par. */
+static DsDdscatFml *load_test_sphere_fml(const char *fml_path) {
+    return load_fml(TEST_SPHERE_DIR "ddscat.par", fml_path);
 }
 
 /* Copy test_sphere's .fml to DS_TEST_TMP_DIR/name with one change: line `replace_line`
@@ -202,4 +219,135 @@ static void test_fml_nonfinite_rejected(void) {
     DsDdscatFml *fml = load_test_sphere_fml(path);
     DS_CHECK(fml == NULL);
     if (fml) ds_ddscat_fml_free(fml);
+}
+
+
+/* --- ds_ddscat_get_fmatrix: angles in degrees, DDSCAT lab frame. --- */
+
+static void check_fmatrix_equal(const DsCMat2 *a, const DsCMat2 *b, double tol) {
+    DS_CHECK_CNEAR(a->f11, b->f11, tol);
+    DS_CHECK_CNEAR(a->f12, b->f12, tol);
+    DS_CHECK_CNEAR(a->f21, b->f21, tol);
+    DS_CHECK_CNEAR(a->f22, b->f22, tol);
+}
+
+/* At a table node the result is the stored value, exactly. */
+static void test_fmatrix_exact_at_nodes(void) {
+    DsDdscatFml *fml = load_test_sphere_fml(TEST_SPHERE_FML);
+    DS_CHECK(fml != NULL);
+    if (!fml) return;
+
+    DsCMat2 F;
+    DS_CHECK(ds_ddscat_get_fmatrix(fml, 4.0, 2.0, &F));  // plane 1, row 1
+    DsCMat2 node = {fml->fmats[1].f11[1], fml->fmats[1].f12[1], fml->fmats[1].f21[1],
+                    fml->fmats[1].f22[1]};
+    check_fmatrix_equal(&F, &node, 0.0);
+
+    ds_ddscat_fml_free(fml);
+}
+
+/* Halfway between two planes and two theta rows: the mean of the four corner values. */
+static void test_fmatrix_linear_between_nodes(void) {
+    DsDdscatFml *fml = load_test_sphere_fml(TEST_SPHERE_FML);
+    DS_CHECK(fml != NULL);
+    if (!fml) return;
+
+    DsCMat2 F;
+    DS_CHECK(ds_ddscat_get_fmatrix(fml, 2.0, 1.0, &F));  // phi 0..4, theta 0..2
+    const DsDdscatFmatrix *p0 = &fml->fmats[0], *p1 = &fml->fmats[1];
+    DsCMat2 mean = {0.25 * (p0->f11[0] + p0->f11[1] + p1->f11[0] + p1->f11[1]),
+                    0.25 * (p0->f12[0] + p0->f12[1] + p1->f12[0] + p1->f12[1]),
+                    0.25 * (p0->f21[0] + p0->f21[1] + p1->f21[0] + p1->f21[1]),
+                    0.25 * (p0->f22[0] + p0->f22[1] + p1->f22[0] + p1->f22[1])};
+    check_fmatrix_equal(&F, &mean, 1e-14);
+
+    ds_ddscat_fml_free(fml);
+}
+
+/* phi from atan2 lies in (-180, 180]; the table covers 0..360. Equivalent azimuths must give
+ * the same result (they used to be extrapolated from the first two planes). */
+static void test_fmatrix_phi_wraps(void) {
+    DsDdscatFml *fml = load_test_sphere_fml(TEST_SPHERE_FML);
+    DS_CHECK(fml != NULL);
+    if (!fml) return;
+
+    const double pairs[][2] = {{-90.0, 270.0}, {-178.5, 181.5}, {450.0, 90.0},
+                               {-360.0, 0.0}, {-1e-12, 0.0}};
+    for (size_t k = 0; k < sizeof pairs / sizeof pairs[0]; ++k) {
+        DsCMat2 Fa, Fb;
+        DS_CHECK(ds_ddscat_get_fmatrix(fml, pairs[k][0], 37.0, &Fa));
+        DS_CHECK(ds_ddscat_get_fmatrix(fml, pairs[k][1], 37.0, &Fb));
+        check_fmatrix_equal(&Fa, &Fb, 0.0);
+    }
+
+    ds_ddscat_fml_free(fml);
+}
+
+/* theta outside the table, or a non-finite angle, is an error and leaves F unchanged;
+ * round-off at the ends (acos) is not. */
+static void test_fmatrix_outside_theta_rejected(void) {
+    DsDdscatFml *fml = load_test_sphere_fml(TEST_SPHERE_FML);
+    DS_CHECK(fml != NULL);
+    if (!fml) return;
+
+    const DsCMat2 unset = {CMPLX(7.0, 7.0), CMPLX(7.0, 7.0), CMPLX(7.0, 7.0),
+                           CMPLX(7.0, 7.0)};
+    const double bad[][2] = {{10.0, 180.5}, {10.0, -0.5}, {10.0, NAN},
+                             {NAN, 10.0},   {INFINITY, 10.0}};
+    for (size_t k = 0; k < sizeof bad / sizeof bad[0]; ++k) {
+        DsCMat2 F = unset;
+        DS_CHECK(!ds_ddscat_get_fmatrix(fml, bad[k][0], bad[k][1], &F));
+        check_fmatrix_equal(&F, &unset, 0.0);
+    }
+
+    DsCMat2 F_end, F_roundoff;
+    DS_CHECK(ds_ddscat_get_fmatrix(fml, 10.0, 180.0, &F_end));
+    DS_CHECK(ds_ddscat_get_fmatrix(fml, 10.0, 180.0 + 1e-12, &F_roundoff));
+    check_fmatrix_equal(&F_roundoff, &F_end, 0.0);
+
+    ds_ddscat_fml_free(fml);
+}
+
+/* test_sphere_phi90 has planes phi = 0..88 only: wrapping still applies, but azimuths in
+ * the uncovered part of the period are errors (no interpolation across the gap). */
+static void test_fmatrix_partial_phi_table(void) {
+    DsDdscatFml *fml = load_fml(DS_TEST_DATA_DIR "test_sphere_phi90/ddscat.par",
+                                DS_TEST_DATA_DIR "test_sphere_phi90/w000r000k000.fml");
+    DS_CHECK(fml != NULL);
+    if (!fml) return;
+
+    DsCMat2 F, F_ref;
+    DS_CHECK(!ds_ddscat_get_fmatrix(fml, 180.0, 37.0, &F));
+    DS_CHECK(!ds_ddscat_get_fmatrix(fml, 89.0, 37.0, &F));   // between 88 and 360
+    DS_CHECK(!ds_ddscat_get_fmatrix(fml, -90.0, 37.0, &F));  // = 270
+    DS_CHECK(ds_ddscat_get_fmatrix(fml, 88.0, 37.0, &F));
+
+    DS_CHECK(ds_ddscat_get_fmatrix(fml, 60.0, 37.0, &F_ref));
+    DS_CHECK(ds_ddscat_get_fmatrix(fml, -300.0, 37.0, &F));  // = 60
+    check_fmatrix_equal(&F, &F_ref, 0.0);
+
+    ds_ddscat_fml_free(fml);
+}
+
+/* One plane: valid only at its own phi (modulo 360), interpolated in theta. */
+static void test_fmatrix_single_plane(void) {
+    double theta[] = {0.0, 90.0, 180.0};
+    double complex f11[] = {1.0, 2.0, 3.0}, f12[] = {4.0, 5.0, 6.0};
+    double complex f21[] = {7.0, 8.0, 9.0}, f22[] = {CMPLX(0.0, 1.0), CMPLX(0.0, 2.0),
+                                                     CMPLX(0.0, 3.0)};
+    DsDdscatFmatrix plane = {.phi = 30.0, .theta = theta, .f11 = f11, .f21 = f21,
+                             .f12 = f12, .f22 = f22, .n_theta = 3};
+    DsDdscatFml fml = {.refcount = 1, .fmats = &plane, .n_fmats = 1};
+
+    const DsCMat2 expected = {1.5, 4.5, 7.5, CMPLX(0.0, 1.5)};  // theta = 45
+    const double ok_phi[] = {30.0, 390.0, -330.0};
+    for (size_t k = 0; k < sizeof ok_phi / sizeof ok_phi[0]; ++k) {
+        DsCMat2 F;
+        DS_CHECK(ds_ddscat_get_fmatrix(&fml, ok_phi[k], 45.0, &F));
+        check_fmatrix_equal(&F, &expected, 0.0);
+    }
+
+    DsCMat2 F;
+    DS_CHECK(!ds_ddscat_get_fmatrix(&fml, 31.0, 45.0, &F));
+    DS_CHECK(!ds_ddscat_get_fmatrix(&fml, 210.0, 45.0, &F));
 }

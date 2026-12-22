@@ -22,6 +22,16 @@ target_compile_definitions(test_ddscat PRIVATE
 
 add_test(NAME ddscat COMMAND test_ddscat)
 
+# --- Error path: a scene whose camera direction is outside the DDSCAT table must stop with
+# the range error from ds_simulation_run (collected out of the OpenMP loop). No Python needed.
+file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/scenes/out_of_table)
+add_test(NAME scene_out_of_table_error
+    COMMAND $<TARGET_FILE:detscat_cli> -o ${CMAKE_CURRENT_BINARY_DIR}/scenes/out_of_table
+            tests/scenes/out_of_table/scene.cfg
+    WORKING_DIRECTORY ${PROJECT_SOURCE_DIR})
+set_tests_properties(scene_out_of_table_error PROPERTIES
+    PASS_REGULAR_EXPRESSION "outside its DDSCAT table")
+
 # --- Scene tests: run detscat on tests/scenes/<name>, compare with tests/reference/ ---------
 # Optional: need Python 3 with NumPy (not needed to build detscat). Run from the repository
 # root because scene paths are relative to it; outputs go to the build tree.

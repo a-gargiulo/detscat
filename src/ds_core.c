@@ -1010,6 +1010,13 @@ bool ds_simulation_run(DsContext *detscat, DsError *err) {
 
     DsVec3 k_i = {k, 0, 0};
 
+    // A failed table lookup cannot leave the parallel loop (no return/break in an omp
+    // for): record it and stop after the loop. The smallest (i, j) is kept, so the
+    // message does not depend on thread scheduling.
+    bool lookup_failed = false;
+    size_t fail_i = 0, fail_j = 0;
+    double fail_theta = 0.0, fail_phi = 0.0;
+
     // Calculate aperture field 
     #pragma omp parallel for schedule(static)
     for (size_t i = 0; i < M_tot; ++i) {
@@ -1050,8 +1057,22 @@ bool ds_simulation_run(DsContext *detscat, DsError *err) {
         for (size_t j = 0; j < detscat->prt.n_particles; ++j) {
             DsVec3 r_particle = detscat->prt.particles[j].position;
             
-            DsCMat2 fmatrix = ds_ddscat_get_fmatrix(
-                detscat->ddscat.fmls[j], phi, theta);
+            DsCMat2 fmatrix;
+            if (!ds_ddscat_get_fmatrix(detscat->ddscat.fmls[j], phi, theta,
+                                       &fmatrix)) {
+                #pragma omp critical(ds_lookup_error)
+                {
+                    if (!lookup_failed || i < fail_i ||
+                        (i == fail_i && j < fail_j)) {
+                        lookup_failed = true;
+                        fail_i = i;
+                        fail_j = j;
+                        fail_theta = theta;
+                        fail_phi = phi;
+                    }
+                }
+                continue;  // the run fails after the loop
+            }
 
             double rel_phase = ds_vec3_dot(&k_i, &r_particle) - 
                                ds_vec3_dot(&k_s, &r_particle);
@@ -1110,6 +1131,21 @@ bool ds_simulation_run(DsContext *detscat, DsError *err) {
 
     }
 
+
+    if (lookup_failed) {
+        const DsDdscatFml *fml = detscat->ddscat.fmls[fail_j];
+        const DsDdscatFmatrix *first = &fml->fmats[0];
+        DS_SET_ERROR(err, DS_ERR_RANGE,
+                          "Direction (theta, phi) = (%.6f, %.6f) deg, particle "
+                          "%zu, aperture point (%.4e, %.4e) m: outside its DDSCAT "
+                          "table (theta %g..%g, phi %g..%g deg, phi modulo 360)",
+                          fail_theta, fail_phi, fail_j + 1, XI[fail_i],
+                          ETA[fail_i], first->theta[0],
+                          first->theta[first->n_theta - 1], first->phi,
+                          fml->fmats[fml->n_fmats - 1].phi);
+        exit_code = false;
+        goto cleanup;
+    }
 
     // PADDING
     size_t offset_x = (N_x - M_x) / 2;

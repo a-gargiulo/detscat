@@ -100,7 +100,31 @@ void ds_mat3_from_rows(DsMat3 *mout, const DsVec3 *x, const DsVec3 *y, const DsV
 void ds_mat3_mul_cvec3(DsCVec3 *out, const DsMat3 *m, const DsCVec3 *v);
 
 // Utilities
-void ds_math_bracket_value(const void *arr, size_t n, size_t stride, size_t var_offset, double target,
+/**
+ * Find the interval of a sorted table that contains a value. Never extrapolates.
+ *
+ * The keys are doubles read from a strided array: key i is the double at byte
+ * offset i*stride + var_offset from @p arr. This covers a plain double array
+ * (stride = sizeof(double), var_offset = 0) and one double member of an array of
+ * structs (stride = sizeof(struct), var_offset = offsetof(struct, member)).
+ *
+ * Preconditions (asserted where cheap, so checked in Debug builds only):
+ * @p arr, @p idx_low and @p idx_high not NULL; n >= 2; @p target finite;
+ * keys strictly increasing (not asserted, callers must validate their tables).
+ *
+ * @param arr         Start of the array holding the keys.
+ * @param n           Number of keys.
+ * @param stride      Distance between consecutive keys, in bytes.
+ * @param var_offset  Offset of the key inside each element, in bytes.
+ * @param target      Value to bracket, in the same units as the keys.
+ * @param idx_low     Out: index of the lower key of the interval.
+ * @param idx_high    Out: index of the upper key, idx_low + 1.
+ * @return true if key[0] <= target <= key[n-1] (both endpoints included), with
+ *         key[idx_low] <= target <= key[idx_high]; target == key[n-1] gives
+ *         (n-2, n-1). false if target is outside the table; both indices are
+ *         then set to SIZE_MAX.
+ */
+bool ds_math_bracket_value(const void *arr, size_t n, size_t stride, size_t var_offset, double target,
                                 size_t *idx_low, size_t *idx_high);
 
 double ds_math_linterp(double x, double f0, double f1, double x0, double x1);

@@ -4,25 +4,56 @@
 #include "ds_error.h"
 
 #include <complex.h>
+#include <math.h>
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdlib.h>
 #include <string.h>
 
 // --- Internal helpers (PRIVATE) ---
-static double complex ds_ddscat_linterp_theta_array(double theta,
-                                                    double *theta_arr,
-                                                    double complex *values,
-                                                    size_t n) {
-    assert(theta_arr && values);
 
-    // Bracket theta
-    size_t idx_low, idx_high;
-    ds_math_bracket_value(theta_arr, n, sizeof(double), 0, theta,
-                               &idx_low, &idx_high);
+/* Angles closer than this to a table end count as lying on it, so that round-off in
+ * acos/atan2 (e.g. theta = 180.00000000000003) is not reported as out of range. */
+#define DS_DDSCAT_ANGLE_EPS 1e-9  // degrees
 
-    return ds_math_clinterp(theta, values[idx_low], values[idx_high],
-                            theta_arr[idx_low], theta_arr[idx_high]);
+static double ds_ddscat_snap_to_ends(double x, double first, double last) {
+    if (x < first && x >= first - DS_DDSCAT_ANGLE_EPS) return first;
+    if (x > last && x <= last + DS_DDSCAT_ANGLE_EPS) return last;
+    return x;
+}
+
+/* Map phi into the table's period [phi_min, phi_min + 360) if it is not already inside
+ * [phi_min, phi_max]. Whether the result is covered by the table is checked by the caller. */
+static double ds_ddscat_wrap_phi(double phi, double phi_min, double phi_max) {
+    if (phi >= phi_min && phi <= phi_max) return phi;
+
+    double wrapped = phi_min + fmod(phi - phi_min, 360.0);
+    if (wrapped < phi_min) wrapped += 360.0;
+    // Just below phi_min (by round-off) wraps to just below phi_min + 360: take phi_min.
+    if (phi_min + 360.0 - wrapped <= DS_DDSCAT_ANGLE_EPS) wrapped = phi_min;
+    return wrapped;
+}
+
+/* Interpolate the four amplitudes of one scattering plane in theta, linearly in real and
+ * imaginary parts. Returns false if theta is outside the plane's theta range. */
+static bool ds_ddscat_interp_theta(const DsDdscatFmatrix *fm, double theta,
+                                   double complex f[4]) {
+    assert(fm && f);
+
+    theta = ds_ddscat_snap_to_ends(theta, fm->theta[0], fm->theta[fm->n_theta - 1]);
+
+    size_t lo, hi;
+    if (!ds_math_bracket_value(fm->theta, fm->n_theta, sizeof(double), 0, theta, &lo,
+                               &hi)) {
+        return false;
+    }
+
+    double t0 = fm->theta[lo], t1 = fm->theta[hi];
+    f[0] = ds_math_clinterp(theta, fm->f11[lo], fm->f11[hi], t0, t1);
+    f[1] = ds_math_clinterp(theta, fm->f12[lo], fm->f12[hi], t0, t1);
+    f[2] = ds_math_clinterp(theta, fm->f21[lo], fm->f21[hi], t0, t1);
+    f[3] = ds_math_clinterp(theta, fm->f22[lo], fm->f22[hi], t0, t1);
+    return true;
 }
 
 
@@ -246,49 +277,44 @@ void ds_ddscat_fml_free_subset(DsDdscatFml *fml, size_t count) {
 }
 
 
-DsCMat2 ds_ddscat_get_fmatrix(const DsDdscatFml *fml, double phi, double theta) {
-    DsCMat2 F = (DsCMat2){0};
-    
-    // Bracket phi 
+bool ds_ddscat_get_fmatrix(const DsDdscatFml *fml, double phi, double theta,
+                           DsCMat2 *F) {
+    assert(fml && fml->fmats && fml->n_fmats >= 1 && F);
+
+    // NaN would pass every range check (all comparisons are false).
+    if (!isfinite(phi) || !isfinite(theta)) return false;
+
+    const DsDdscatFmatrix *fmats = fml->fmats;
+    const size_t n = fml->n_fmats;
+    const double phi_min = fmats[0].phi, phi_max = fmats[n - 1].phi;
+
+    phi = ds_ddscat_wrap_phi(phi, phi_min, phi_max);
+    phi = ds_ddscat_snap_to_ends(phi, phi_min, phi_max);
+
     size_t phi_low, phi_high;
-    ds_math_bracket_value(
-        fml->fmats,
-        fml->n_fmats,
-        sizeof(DsDdscatFmatrix),
-        offsetof(DsDdscatFmatrix, phi),
-        phi,
-        &phi_low,
-        &phi_high);
+    if (n == 1) {
+        // A single plane is valid only at its own phi: f_ml depends on phi even for a
+        // sphere, through the (theta, phi) basis it is expressed in.
+        if (phi != phi_min) return false;
+        phi_low = phi_high = 0;
+    } else if (!ds_math_bracket_value(fmats, n, sizeof(DsDdscatFmatrix),
+                                      offsetof(DsDdscatFmatrix, phi), phi, &phi_low,
+                                      &phi_high)) {
+        return false;
+    }
 
-    const DsDdscatFmatrix *fm_low  = &fml->fmats[phi_low];
-    const DsDdscatFmatrix *fm_high = &fml->fmats[phi_high];
+    const DsDdscatFmatrix *fm_low = &fmats[phi_low];
+    const DsDdscatFmatrix *fm_high = &fmats[phi_high];
 
-    double complex f11_low = ds_ddscat_linterp_theta_array(
-        theta, fm_low->theta, fm_low->f11, fm_low->n_theta);
-    double complex f12_low = ds_ddscat_linterp_theta_array(
-        theta, fm_low->theta, fm_low->f12, fm_low->n_theta);
-    double complex f21_low = ds_ddscat_linterp_theta_array(
-        theta, fm_low->theta, fm_low->f21, fm_low->n_theta);
-    double complex f22_low = ds_ddscat_linterp_theta_array(
-        theta, fm_low->theta, fm_low->f22, fm_low->n_theta);
+    double complex f_low[4], f_high[4];
+    if (!ds_ddscat_interp_theta(fm_low, theta, f_low) ||
+        !ds_ddscat_interp_theta(fm_high, theta, f_high)) {
+        return false;
+    }
 
-    double complex f11_high = ds_ddscat_linterp_theta_array(
-        theta, fm_high->theta, fm_high->f11, fm_high->n_theta);
-    double complex f12_high = ds_ddscat_linterp_theta_array(
-        theta, fm_high->theta, fm_high->f12, fm_high->n_theta);
-    double complex f21_high = ds_ddscat_linterp_theta_array(
-        theta, fm_high->theta, fm_high->f21, fm_high->n_theta);
-    double complex f22_high = ds_ddscat_linterp_theta_array(
-        theta, fm_high->theta, fm_high->f22, fm_high->n_theta);
-
-    F.f11 = ds_math_clinterp(
-        phi, f11_low, f11_high, fm_low->phi, fm_high->phi);
-    F.f12 = ds_math_clinterp(
-        phi, f12_low, f12_high, fm_low->phi, fm_high->phi);
-    F.f21 = ds_math_clinterp(
-        phi, f21_low, f21_high, fm_low->phi, fm_high->phi);
-    F.f22 = ds_math_clinterp(
-        phi, f22_low, f22_high, fm_low->phi, fm_high->phi);
-
-    return F;
+    F->f11 = ds_math_clinterp(phi, f_low[0], f_high[0], fm_low->phi, fm_high->phi);
+    F->f12 = ds_math_clinterp(phi, f_low[1], f_high[1], fm_low->phi, fm_high->phi);
+    F->f21 = ds_math_clinterp(phi, f_low[2], f_high[2], fm_low->phi, fm_high->phi);
+    F->f22 = ds_math_clinterp(phi, f_low[3], f_high[3], fm_low->phi, fm_high->phi);
+    return true;
 }
