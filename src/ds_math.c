@@ -73,7 +73,7 @@ void ds_vec3_mul_el(DsVec3 *out, const DsVec3* v1, const DsVec3 *v2) {
 
     out->x = v1->x * v2->x;
     out->y = v1->y * v2->y;
-    out->z = v1->z * v2->x;
+    out->z = v1->z * v2->z;
 }
 
 void ds_vec3_div_el(DsVec3 *out, const DsVec3* v1, const DsVec3 *v2) {

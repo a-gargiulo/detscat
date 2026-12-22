@@ -13,6 +13,7 @@ static void test_cvec3_cross_known_value(void);
 static void test_cvec3_cross_cyclic(void);
 static void test_math_bracket_value_returns_correct_bracket(void);
 static void test_math_bracket_value_two_nodes(void);
+static void test_vec3_mul_el_known_value(void);
 
 int main(void) {
     DS_RUN(test_cvec3_vdot_known_value);
@@ -21,6 +22,7 @@ int main(void) {
     DS_RUN(test_cvec3_cross_cyclic);
     DS_RUN(test_math_bracket_value_returns_correct_bracket);
     DS_RUN(test_math_bracket_value_two_nodes);
+    DS_RUN(test_vec3_mul_el_known_value);
     return DS_TEST_RESULT();
 }
 
@@ -186,4 +188,15 @@ static void test_math_bracket_value_two_nodes(void) {
         DS_CHECK(idx_low == SIZE_MAX);
         DS_CHECK(idx_high == SIZE_MAX);
     }
+}
+
+static void test_vec3_mul_el_known_value(void) {
+    DsVec3 a = {3.0, 5.0, -10.0};
+    DsVec3 b = {2.0, -4.0, -1.0};
+    DsVec3 expected = {6.0, -20.0, 10.0};
+    DsVec3 result;
+    ds_vec3_mul_el(&result, &a, &b);
+    DS_CHECK_NEAR(result.x, expected.x, 0);
+    DS_CHECK_NEAR(result.y, expected.y, 0);
+    DS_CHECK_NEAR(result.z, expected.z, 0);
 }
