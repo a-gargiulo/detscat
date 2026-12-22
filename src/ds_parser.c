@@ -1108,7 +1108,7 @@ static bool ds_parser_parse_sampling_params_par(
                        &params->n);
     }
 
-    if (match != (parse_method ? 4 : 3)) {
+    if (match != (parse_method ? 4 : 3) || params->n == 0) {
         DS_PARSER_SET_ERROR(parser, DS_PARSER_ERR_FORMAT,
                          "Invalid format for %s at line %d",
                          param_name,
@@ -1263,6 +1263,12 @@ static bool ds_parser_parse_components_par(const char *line,
 }
 
 
+/* Number of intervals of a sampling grid with n values. A single value (n = 1) has no
+ * step; its value is the first one, as in DDSCAT. Avoids (max - min)/0 = NaN. */
+static double ds_parser_grid_intervals(size_t n) {
+    return n > 1 ? (double)(n - 1) : 1.0;
+}
+
 static bool ds_parser_parse_orientations_par(const char *line,
                                                   DsParserParContext *ctx,
                                                   DsParser *parser) {
@@ -1379,14 +1385,14 @@ static bool ds_parser_parse_wavelengths_par(const char *line,
     if (strcmp(method, "LIN") == 0) {
         double step = 
             (ctx->wavelength_params.max - ctx->wavelength_params.min) /
-            (ctx->wavelength_params.n - 1);
+            ds_parser_grid_intervals(ctx->wavelength_params.n);
         for (size_t i = 0; i < ctx->wavelength_params.n; ++i) {
             ctx->par->wavelengths[i] = ctx->wavelength_params.min + i * step;
         }
     } else if (strcmp(method, "INV") == 0) {
         double inv_start = 1.0 / ctx->wavelength_params.min;
         double inv_end   = 1.0 / ctx->wavelength_params.max;
-        double step = (inv_end - inv_start) / (ctx->wavelength_params.n - 1);
+        double step = (inv_end - inv_start) / ds_parser_grid_intervals(ctx->wavelength_params.n);
         for (size_t i = 0; i < ctx->wavelength_params.n; ++i) {
             double inv_val = inv_start + i * step;
             ctx->par->wavelengths[i] = 1.0 / inv_val;
@@ -1394,7 +1400,7 @@ static bool ds_parser_parse_wavelengths_par(const char *line,
     } else if (strcmp(method, "LOG") == 0) {
         double log_start = log10(ctx->wavelength_params.min);
         double log_end   = log10(ctx->wavelength_params.max);
-        double step = (log_end - log_start) / (ctx->wavelength_params.n - 1);
+        double step = (log_end - log_start) / ds_parser_grid_intervals(ctx->wavelength_params.n);
         for (size_t i = 0; i < ctx->wavelength_params.n; i++) {
             ctx->par->wavelengths[i] = pow(10.0, log_start + i * step);
         }
@@ -1404,6 +1410,9 @@ static bool ds_parser_parse_wavelengths_par(const char *line,
             "Invalid/unsupported sampling method '%s' provided on line %d",
             method, parser->line_number);
         return false;
+    }
+    if (ctx->par->n_wavelengths == 1) {
+        ctx->par->wavelengths[0] = ctx->wavelength_params.min;
     }
 
     ctx->state = DS_PAR_STATE_INITIAL;
@@ -1438,14 +1447,14 @@ static bool ds_parser_parse_radii_par(const char *line,
     if (strcmp(method, "LIN") == 0) {
         double step = 
             (ctx->radius_params.max - ctx->radius_params.min) /
-            (ctx->radius_params.n - 1);
+            ds_parser_grid_intervals(ctx->radius_params.n);
         for (size_t i = 0; i < ctx->radius_params.n; ++i) {
             ctx->par->radii[i] = ctx->radius_params.min + i * step;
         }
     } else if (strcmp(method, "INV") == 0) {
         double inv_start = 1.0 / ctx->radius_params.min;
         double inv_end   = 1.0 / ctx->radius_params.max;
-        double step = (inv_end - inv_start) / (ctx->radius_params.n - 1);
+        double step = (inv_end - inv_start) / ds_parser_grid_intervals(ctx->radius_params.n);
         for (size_t i = 0; i < ctx->radius_params.n; ++i) {
             double inv_val = inv_start + i * step;
             ctx->par->radii[i] = 1.0 / inv_val;
@@ -1453,7 +1462,7 @@ static bool ds_parser_parse_radii_par(const char *line,
     } else if (strcmp(method, "LOG") == 0) {
         double log_start = log10(ctx->radius_params.min);
         double log_end   = log10(ctx->radius_params.max);
-        double step = (log_end - log_start) / (ctx->radius_params.n - 1);
+        double step = (log_end - log_start) / ds_parser_grid_intervals(ctx->radius_params.n);
         for (size_t i = 0; i < ctx->radius_params.n; i++) {
             ctx->par->radii[i] = pow(10.0, log_start + i * step);
         }
@@ -1463,6 +1472,10 @@ static bool ds_parser_parse_radii_par(const char *line,
             "Invalid/unsupported sampling method '%s' provided on line %d",
             method, parser->line_number);
         return false;
+    }
+
+    if (ctx->par->n_radii == 1) {
+        ctx->par->radii[0] = ctx->radius_params.min;
     }
 
     ctx->state = DS_PAR_STATE_INITIAL;

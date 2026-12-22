@@ -468,6 +468,11 @@ bool ds_load_data(DsContext *detscat, DsError *err) {
             detscat->prt.particles[i].eff_radius_um,
             &detscat->prt.particles[i].orientation.a1,
             &detscat->prt.particles[i].orientation.a2);
+        if (nearest_idx < 0) {
+            DS_SET_ERROR(err, DS_ERR_KEY_LOOKUP,
+                              "No DDSCAT case matches particle %zu", i);
+            goto cleanup_ddscat;
+        }
 
         detscat->prt.particles[i].case_id.w = detscat->ddscat.pars[idx].cases[nearest_idx].w;
         detscat->prt.particles[i].case_id.r = detscat->ddscat.pars[idx].cases[nearest_idx].r;
