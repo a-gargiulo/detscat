@@ -14,7 +14,6 @@
 #include "ds_model.h"
 #include "ds_npy.h"
 
-#include "stb_image_write.h"
 
 #include <complex.h>  /* before fftw3.h: makes fftw_complex a double complex */
 #include <fftw3.h>
@@ -1217,55 +1216,4 @@ cleanup:
     fftw_free(in); fftw_free(out);
     fftw_destroy_plan(p);
     return exit_code;
-}
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-bool ds_construct_image(DsContext *detscat, DsError *err) {
-    assert(detscat);
-
-    size_t n = (size_t)(detscat->cam.image.width) * (size_t)(detscat->cam.image.height);
-    assert(n / (size_t)(detscat->cam.image.width) == (size_t)(detscat->cam.image.height));
-
-    double max = detscat->cam.image.intensities[0];
-    for (size_t i = 1; i < n; ++i) {
-        if (detscat->cam.image.intensities[i] > max) {
-            max = detscat->cam.image.intensities[i];
-        }
-    }
-
-    // double min = detscat->cam.image.intensities[0];
-    // for (size_t i = 1; i < n; ++i) {
-    //     if (detscat->cam.image.intensities[i] < min) {
-    //         min = detscat->cam.image.intensities[i];
-    //     }
-    // }
-
-    for (size_t i = 0; i < n; ++i) {
-        // detscat->cam.image.pixels[i] = (unsigned char)((detscat->cam.image.intensities[i] - min) / (max - min) * 255.0); 
-        detscat->cam.image.pixels[i] = (unsigned char)(detscat->cam.image.intensities[i] / max * 255.0); 
-    }
-
-    DsStr png_path;
-    if (!ds_output_path(&png_path, detscat, "output.png", err)) return false;
-
-    bool ok = stbi_write_png(png_path.data, detscat->cam.image.width, detscat->cam.image.height,1, detscat->cam.image.pixels, detscat->cam.image.width);
-    if (!ok) {
-        DS_SET_ERROR(err, DS_ERR_IO,
-                          "Could not write '%s'", png_path.data);
-    }
-    ds_str_free(&png_path);
-
-    return ok;
 }

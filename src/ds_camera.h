@@ -11,9 +11,7 @@
 #include <stdbool.h>
 
 typedef struct {
-    unsigned char *pixels;
-    double *intensities;
-    int width;
+    int width;   /* sensor pixels */
     int height;
 } DsImage;
 

@@ -49,8 +49,6 @@ find_package(OpenMP REQUIRED)
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(FFTW3 REQUIRED IMPORTED_TARGET fftw3)
 
-add_subdirectory(third_party/stb)
-
 # --- Library: detscat -------------------------------------------------------
 
 add_library(detscat STATIC
@@ -81,7 +79,6 @@ target_link_libraries(detscat
     PRIVATE
         OpenMP::OpenMP_C
         PkgConfig::FFTW3
-        stb::image_write
         m
 )
 

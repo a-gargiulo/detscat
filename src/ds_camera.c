@@ -17,6 +17,7 @@
 // --- Public API ---
 bool ds_camera_init(DsCamera *cam, const DsConfig *cfg, const DsTransform *glob_t, DsError *err) {
     assert(cam && cfg);
+    (void)err;  /* no failure modes left; input checks (degenerate directions) come in Phase 1 */
 
 
     // Forward (view direction) in CALC frame
@@ -60,43 +61,11 @@ bool ds_camera_init(DsCamera *cam, const DsConfig *cfg, const DsTransform *glob_
     cam->image.width = cfg->sensor_resolution_x_px;
     cam->image.height= cfg->sensor_resolution_y_px;
 
-    size_t size = (size_t)(cam->image.width) * (size_t)(cam->image.height);
-    // Check for overflow
-    if (size / (size_t)(cam->image.width) != (size_t)(cam->image.height)) {
-        DS_SET_ERROR(err, DS_ERR_OVERFLOW,
-                          "Image size computation overflow");
-        return false;
-    }
-
-    cam->image.pixels = calloc(size, sizeof(unsigned char));
-    if (!cam->image.pixels) {
-        DS_SET_ERROR(err, DS_ERR_MEMORY,
-                          "Could not allocate memory for image");
-        return false;
-    }
-
-    cam->image.intensities = calloc(size, sizeof(double));
-    if (!cam->image.intensities) {
-        DS_SET_ERROR(err, DS_ERR_MEMORY,
-                          "Could not allocate memory for intensities");
-        return false;
-    }
-
     return true;
 }
 
 void ds_camera_free(DsCamera *cam) {
     if (!cam) return;
-
-    if (cam->image.pixels) {
-        free(cam->image.pixels);
-        cam->image.pixels = NULL;
-    }
-
-    if (cam->image.intensities) {
-        free(cam->image.intensities);
-        cam->image.intensities = NULL;
-    }
 
     cam->axes = (DsCameraAxes){0};
     cam->intrinsics = (DsCameraIntrinsic){0};

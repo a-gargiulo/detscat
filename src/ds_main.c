@@ -74,12 +74,6 @@ int main(int argc, char **argv) {
         goto cleanup;
     }
 
-   if (!ds_construct_image(detscat, err)) { 
-        ds_log_error(err);
-        exit_code = 1;
-        goto cleanup;
-    }
-
 cleanup:
     ds_destroy(&detscat);
     ds_error_destroy(&err);

@@ -71,7 +71,6 @@ bool ds_setup_camera(DsContext *detscat, DsError *err);
 
 bool ds_simulation_run(DsContext *detscat, DsError *err);
 
-bool ds_construct_image(DsContext *detscat, DsError *err);
 
 /* Inspect data */
 void ds_print_cfg(const DsContext *detscat);
