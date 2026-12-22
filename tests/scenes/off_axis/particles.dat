@@ -1,0 +1,14 @@
+$(StartTypes)
+# Number of particle types
+1
+sphere        tests/data/test_sphere/
+$(EndTypes)
+$(StartParticles)
+# Number of particles
+4
+# Type  wavelength [nm]  eff. radius [um]  (a1_x a1_y a1_z)  (a2_x a2_y a2_z)  (x y z)[um]
+sphere  532.0  0.25  1.0  0.0  0.0  0.0  1.0  0.0   300.0     0.0     0.0
+sphere  532.0  0.25  1.0  0.0  0.0  0.0  1.0  0.0     0.0   300.0     0.0
+sphere  532.0  0.25  1.0  0.0  0.0  0.0  1.0  0.0  -200.0  -200.0     0.0
+sphere  532.0  0.25  1.0  0.0  0.0  0.0  1.0  0.0   250.0  -150.0     0.0
+$(EndParticles)

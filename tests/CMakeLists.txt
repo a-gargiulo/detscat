@@ -18,3 +18,29 @@ target_compile_options(test_ddscat PRIVATE ${DS_WARNING_FLAGS})
 target_compile_definitions(test_ddscat PRIVATE DS_TEST_DATA_DIR="${PROJECT_SOURCE_DIR}/tests/data/")
 
 add_test(NAME ddscat COMMAND test_ddscat)
+
+# --- Scene tests: run detscat on tests/scenes/<name>, compare with tests/reference/ ---------
+# Optional: need Python 3 with NumPy (not needed to build detscat). Run from the repository
+# root because scene paths are relative to it; outputs go to the build tree.
+set(DS_SCENES single_on_axis three_depths off_axis)
+set(DS_SCENE_REFERENCE_SET before_fixes)
+
+find_package(Python3 COMPONENTS Interpreter)
+if(Python3_Interpreter_FOUND)
+    execute_process(COMMAND ${Python3_EXECUTABLE} -c "import numpy"
+                    RESULT_VARIABLE DS_NUMPY_MISSING OUTPUT_QUIET ERROR_QUIET)
+endif()
+
+if(Python3_Interpreter_FOUND AND NOT DS_NUMPY_MISSING)
+    foreach(scene IN LISTS DS_SCENES)
+        add_test(NAME scene_${scene}
+            COMMAND ${Python3_EXECUTABLE} ${PROJECT_SOURCE_DIR}/scripts/scene_test.py
+                --detscat $<TARGET_FILE:detscat_cli>
+                --scene tests/scenes/${scene}
+                --ref tests/reference/${DS_SCENE_REFERENCE_SET}/${scene}
+                --out ${CMAKE_CURRENT_BINARY_DIR}/scenes/${scene}
+            WORKING_DIRECTORY ${PROJECT_SOURCE_DIR})
+    endforeach()
+else()
+    message(STATUS "Python 3 with NumPy not found: scene tests skipped")
+endif()
