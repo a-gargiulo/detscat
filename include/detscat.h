@@ -27,6 +27,7 @@ typedef enum {
     X(ERR_CMD_ARG, "Invalid or missing command-line argument")                 \
     X(ERR_IMAGE, "Image generation error")                                     \
     X(ERR_INVALID_ARG, "Invalid argument")                                     \
+    X(ERR_IO, "File input/output error")                                       \
     X(ERR_KEY_LOOKUP, "Key lookup error")                                      \
     X(ERR_MEMORY, "Memory allocation error")                                   \
     X(ERR_MSG_ENCODE, "Message encoding error")                                \
@@ -56,6 +57,12 @@ typedef struct DsError DsError;
 /* Detscat context lifecycle */
 DsContext *ds_create(const char *cfg_file_path, DsError *err);
 void ds_destroy(DsContext **detscat);
+
+/**
+ * Set the folder that all output files are written to (default: the current folder).
+ * The folder must already exist; writing fails with DS_ERR_IO otherwise.
+ */
+bool ds_set_output_dir(DsContext *detscat, const char *dir, DsError *err);
 
 /* Load simulation data */
 bool ds_load_data(DsContext *detscat, DsError *err);

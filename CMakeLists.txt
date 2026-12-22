@@ -64,6 +64,7 @@ add_library(detscat STATIC
     src/ds_log.c
     src/ds_math.c
     src/ds_model.c
+    src/ds_npy.c
     src/ds_parser.c
     src/ds_prt.c
     src/ds_str.c

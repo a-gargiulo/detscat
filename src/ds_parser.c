@@ -410,6 +410,9 @@ static bool ds_parser_handle_key_cfg(const char *key, const char *value,
     } else if (strcmp(key, "sensor_resolution_y_px") == 0) {
         return ds_parser_parse_int_cfg(value, &cfg->sensor_resolution_y_px,
                                             parser, key);
+    } else if (strcmp(key, "write_fields") == 0) {
+        return ds_parser_parse_bool_cfg(value, &cfg->write_fields, parser,
+                                             key);
     } else {
         DS_PARSER_SET_ERROR(parser, DS_PARSER_ERR_UNKNOWN_KEY,
                          "Unknown key '%s' at line %d", key,

@@ -12,6 +12,7 @@
 #include "ds_str.h"
 #include "ds_transform.h"
 #include "ds_model.h"
+#include "ds_npy.h"
 
 #include "stb_image_write.h"
 
@@ -30,6 +31,7 @@
 
 struct DsContext {
     const char *cfg_file_path;
+    DsStr output_dir;
     DsConfig cfg;
     DsPrt prt;
     DsDdscat ddscat;
@@ -300,6 +302,13 @@ DsContext *ds_create(const char *cfg_file_path, DsError *err) {
     detscat->cam = (DsCamera){0};
     detscat->transform = (DsTransform){0};
 
+    if (!ds_str_init(&detscat->output_dir) ||
+        !ds_str_set(&detscat->output_dir, ".")) {
+        DS_SET_ERROR(err, DS_ERR_MEMORY,
+                          "Could not allocate memory for the output folder");
+        goto error_cleanup;
+    }
+
     if (!ds_cfg_init(&detscat->cfg, err)) goto error_cleanup;
 
     if (!ds_cfg_load(cfg_file_path, &detscat->cfg, err))
@@ -308,6 +317,7 @@ DsContext *ds_create(const char *cfg_file_path, DsError *err) {
     return detscat;
 
 error_cleanup:
+    ds_str_free(&detscat->output_dir);
     ds_cfg_free(&detscat->cfg);
     free(detscat);
     return NULL;
@@ -318,6 +328,7 @@ void ds_destroy(DsContext **detscat) {
 
     DsContext *d = *detscat;
 
+    ds_str_free(&d->output_dir);
     ds_cfg_free(&d->cfg);
     ds_prt_free(&d->prt);
     ds_ddscat_free(&d->ddscat);
@@ -327,6 +338,32 @@ void ds_destroy(DsContext **detscat) {
 
     free(d);
     *detscat = NULL;
+}
+
+bool ds_set_output_dir(DsContext *detscat, const char *dir, DsError *err) {
+    if (!detscat || !dir || !*dir) {
+        DS_SET_ERROR(err, DS_ERR_INVALID_ARG, "Invalid output folder");
+        return false;
+    }
+    if (!ds_str_set(&detscat->output_dir, dir)) {
+        DS_SET_ERROR(err, DS_ERR_MEMORY,
+                          "Could not allocate memory for the output folder");
+        return false;
+    }
+    return true;
+}
+
+/* out = "<output_dir>/<name>"; out must be uninitialised or freed. */
+static bool ds_output_path(DsStr *out, const DsContext *detscat,
+                           const char *name, DsError *err) {
+    *out = (DsStr){0};
+    if (!ds_str_init(out) ||
+        !ds_str_init_fmt(out, "%s/%s", detscat->output_dir.data, name)) {
+        ds_str_free(out);
+        DS_SET_ERROR(err, DS_ERR_MEMORY, "Could not build output path");
+        return false;
+    }
+    return true;
 }
 
 bool ds_load_data(DsContext *detscat, DsError *err) {
@@ -831,7 +868,7 @@ static void ds_fftshift2D(fftw_complex* data, int N_x, int N_y) {
 
 
 
-static void save_pgm(const char* filename, double* intensity, int N_x,
+static bool save_pgm(const char* filename, double* intensity, int N_x,
                      int N_y) {
     // Find maximum intensity for normalization
     double I_max = 0.0;
@@ -839,7 +876,7 @@ static void save_pgm(const char* filename, double* intensity, int N_x,
         if (intensity[i] > I_max) I_max = intensity[i];
 
     FILE *f = fopen(filename, "wb");
-    if (!f) return;
+    if (!f) return false;
 
     // PGM header
     fprintf(f, "P5\n%d %d\n255\n", N_x, N_y);
@@ -853,7 +890,7 @@ static void save_pgm(const char* filename, double* intensity, int N_x,
         }
     }
 
-    fclose(f);
+    return fclose(f) == 0;
 }
 
 
@@ -1117,8 +1154,44 @@ bool ds_simulation_run(DsContext *detscat, DsError *err) {
 
     // obtain pixels
 
+    if (detscat->cfg.write_fields) {
+        DsStr path;
+        if (!ds_output_path(&path, detscat, "aperture_field.npy", err)) {
+            exit_code = false;
+            goto cleanup;
+        }
+        bool ok = ds_npy_write(path.data, DS_NPY_C128, 3,
+                               (size_t[]){3, M_y, M_x}, E_a, err);
+        ds_str_free(&path);
+        if (!ok) {
+            exit_code = false;
+            goto cleanup;
+        }
+
+        if (!ds_output_path(&path, detscat, "intensity.npy", err)) {
+            exit_code = false;
+            goto cleanup;
+        }
+        ok = ds_npy_write(path.data, DS_NPY_F64, 2, (size_t[]){N_y, N_x},
+                          intensity, err);
+        ds_str_free(&path);
+        if (!ok) {
+            exit_code = false;
+            goto cleanup;
+        }
+    }
+
     // quick check
-    save_pgm("test.pgm", intensity, N_x, N_y);
+    DsStr pgm_path;
+    if (!ds_output_path(&pgm_path, detscat, "test.pgm", err)) {
+        exit_code = false;
+        goto cleanup;
+    }
+    if (!save_pgm(pgm_path.data, intensity, N_x, N_y)) {
+        DS_SET_ERROR(err, DS_ERR_IO, "Could not write '%s'", pgm_path.data);
+        exit_code = false;
+    }
+    ds_str_free(&pgm_path);
 
     goto cleanup;
 
@@ -1170,11 +1243,15 @@ bool ds_construct_image(DsContext *detscat, DsError *err) {
         detscat->cam.image.pixels[i] = (unsigned char)(detscat->cam.image.intensities[i] / max * 255.0); 
     }
 
-    if (!stbi_write_png("output.png", detscat->cam.image.width, detscat->cam.image.height,1, detscat->cam.image.pixels, detscat->cam.image.width)) {
-        DS_SET_ERROR(err, DS_ERR_IMAGE,
-                          "Could not write the particle image.");
-        return false;
-    }
+    DsStr png_path;
+    if (!ds_output_path(&png_path, detscat, "output.png", err)) return false;
 
-    return true;
+    bool ok = stbi_write_png(png_path.data, detscat->cam.image.width, detscat->cam.image.height,1, detscat->cam.image.pixels, detscat->cam.image.width);
+    if (!ok) {
+        DS_SET_ERROR(err, DS_ERR_IO,
+                          "Could not write '%s'", png_path.data);
+    }
+    ds_str_free(&png_path);
+
+    return ok;
 }

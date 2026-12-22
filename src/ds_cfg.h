@@ -33,6 +33,9 @@ typedef struct {
     int            sensor_resolution_x_px;
     int            sensor_resolution_y_px;
 
+    // Output
+    bool           write_fields;  // aperture_field.npy, intensity.npy
+
 } DsConfig;
 
 bool ds_cfg_init(DsConfig *cfg, DsError *err);
