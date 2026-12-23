@@ -30,7 +30,7 @@ bool ds_camera_init(DsCamera *cam, const DsConfig *cfg, const DsTransform *glob_
     DsVec3 preferred_up_calc;
     ds_mat3_mul_vec3(&preferred_up_calc, &glob_t->rotation, &preferred_up_global);
     
-    ds_vec3_basis_from_dir(&cam->axes.r, &cam->axes.u, &cam->axes.n, &cam->axes.n, &preferred_up_calc, DS_AXIS_CAMERA);
+    ds_vec3_basis_from_dir(&cam->axes.r, &cam->axes.u, &cam->axes.n, &cam->axes.n, &preferred_up_calc, DS_AXIS_Z, DS_AXIS_Y);
 
     // Rotation matrix CALC -> CAMERA
     ds_mat3_from_rows(&cam->extrinsics.rotation, &cam->axes.r, &cam->axes.u, &cam->axes.n);

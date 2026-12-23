@@ -391,9 +391,10 @@ bool ds_load_data(DsContext *detscat, DsError *err) {
 
     DsVec3 xprime, yprime, zprime;
     ds_vec3_basis_from_dir(&xprime, &yprime, &zprime,
-                             &detscat->cfg.light_source_direction,
-                             &(DsVec3){0, 1, 0},
-                             DS_AXIS_X);
+                           &detscat->cfg.light_source_direction,
+                           &(DsVec3){0, 1, 0},
+                           DS_AXIS_X,
+                           DS_AXIS_Y);
 
     ds_mat3_from_rows(&detscat->transform.rotation, 
                                       &xprime, &yprime, &zprime);

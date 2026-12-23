@@ -149,16 +149,21 @@ void ds_vec3_perp_ref(DsVec3 *out, const DsVec3 *dir) {
 }
 
 void ds_vec3_basis_from_dir(DsVec3 *out_x, DsVec3 *out_y, DsVec3 *out_z,
-                              const DsVec3 *dir, const DsVec3 *ref_vec,
-                              DsAxis primary_axis) {
+                            const DsVec3 *dir, const DsVec3 *ref,
+                            DsAxis dir_axis, DsAxis ref_axis) {
     assert(dir && out_x && out_y && out_z);
+    assert((unsigned int)dir_axis < DS_AXIS_COUNT);
+    assert((unsigned int)ref_axis < DS_AXIS_COUNT);
+    assert(dir_axis != ref_axis);
+
+    DsVec3 *output_map[] = {out_x, out_y, out_z};
 
     DsVec3 primary;
     ds_vec3_normalize(&primary, dir);
 
     DsVec3 secondary;
-    if (ref_vec) {
-        secondary = *ref_vec;
+    if (ref) {
+        secondary = *ref;
 
         DsVec3 proj;
         double dot = ds_vec3_dot(&secondary, &primary);
@@ -175,40 +180,21 @@ void ds_vec3_basis_from_dir(DsVec3 *out_x, DsVec3 *out_y, DsVec3 *out_z,
         ds_vec3_perp_ref(&secondary, &primary);
     }
 
+    *output_map[dir_axis] = primary;
+    *output_map[ref_axis] = secondary;
+
     DsVec3 tertiary;
-    ds_vec3_cross(&tertiary, &primary, &secondary);
+    DsAxis remaining_axis;
+    if ((dir_axis + 1) % DS_AXIS_COUNT == ref_axis) {
+        ds_vec3_cross(&tertiary, &primary, &secondary);
+        remaining_axis = (ref_axis + 1) % DS_AXIS_COUNT;
+    } else {
+        ds_vec3_cross(&tertiary, &secondary, &primary);
+        remaining_axis = (dir_axis + 1) % DS_AXIS_COUNT;
+    }
     assert(ds_vec3_norm(&tertiary) > 1e-12);
     ds_vec3_normalize(&tertiary, &tertiary);
-
-    switch(primary_axis) {
-        case DS_AXIS_X:
-            *out_x = primary;
-            *out_y = secondary;
-            *out_z = tertiary;
-            break;
-
-        case DS_AXIS_Y:
-            *out_x = tertiary;
-            *out_y = primary;
-            *out_z = secondary;
-            break;
-
-        case DS_AXIS_Z:
-            *out_x = secondary;
-            *out_y = tertiary;
-            *out_z = primary;
-            break;
-
-        case DS_AXIS_CAMERA:
-            *out_x = tertiary;
-            ds_vec3_scale(out_x, out_x, -1.0);
-            *out_y = secondary;
-            *out_z = primary;
-            break;
-
-        default:
-            assert(0 && "Invalid primary_axis");
-    }
+    *output_map[remaining_axis] = tertiary;
 }
 
 // =============================================================================

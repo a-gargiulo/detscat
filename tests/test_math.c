@@ -14,6 +14,7 @@ static void test_cvec3_cross_cyclic(void);
 static void test_math_bracket_value_returns_correct_bracket(void);
 static void test_math_bracket_value_two_nodes(void);
 static void test_vec3_mul_el_known_value(void);
+static void test_vec3_basis_from_dir_six_pairs(void);
 
 int main(void) {
     DS_RUN(test_cvec3_vdot_known_value);
@@ -23,6 +24,7 @@ int main(void) {
     DS_RUN(test_math_bracket_value_returns_correct_bracket);
     DS_RUN(test_math_bracket_value_two_nodes);
     DS_RUN(test_vec3_mul_el_known_value);
+    DS_RUN(test_vec3_basis_from_dir_six_pairs);
     return DS_TEST_RESULT();
 }
 
@@ -199,4 +201,74 @@ static void test_vec3_mul_el_known_value(void) {
     DS_CHECK_NEAR(result.x, expected.x, 0);
     DS_CHECK_NEAR(result.y, expected.y, 0);
     DS_CHECK_NEAR(result.z, expected.z, 0);
+}
+
+
+static void test_vec3_basis_from_dir_six_pairs(void) {
+    /* Every ordered pair of different axes, cyclic first. The inputs are not
+     * unit length, have three different nonzero components and are 58-100 deg
+     * apart. */
+    const struct {
+        DsAxis dir_axis;
+        DsAxis ref_axis;
+        DsVec3 dir;
+        DsVec3 ref;
+    } cases[] = {
+        {DS_AXIS_X, DS_AXIS_Y, { 6.0,  1.0,  2.0}, { 1.0,  3.0,  1.0}},
+        {DS_AXIS_Y, DS_AXIS_Z, { 1.0,  5.0, -2.0}, { 3.0,  1.0,  2.0}},
+        {DS_AXIS_Z, DS_AXIS_X, {-2.0,  1.0,  4.0}, { 1.0, -3.0,  2.0}},
+        {DS_AXIS_Y, DS_AXIS_X, { 3.0, -2.0,  5.0}, {-1.0,  4.0,  2.0}},
+        {DS_AXIS_Z, DS_AXIS_Y, {-4.0,  2.0, -1.0}, { 2.0,  1.0, -3.0}},
+        {DS_AXIS_X, DS_AXIS_Z, { 2.0, -3.0, -5.0}, { 4.0,  1.0, -2.0}},
+    };
+    /* Round-off is a few DBL_EPSILON for every quantity checked (all of order
+     * 1); a wrong slot or sign gives an error of order 1. */
+    const double tol = 1e-14;
+
+    for (size_t c = 0; c < sizeof cases / sizeof cases[0]; ++c) {
+        int failures_before = ds_test_failures;
+
+        DsVec3 out[3];
+        for (size_t k = 0; k < 3; ++k) {
+            out[k] = (DsVec3){NAN, NAN, NAN};
+        }
+        ds_vec3_basis_from_dir(&out[0], &out[1], &out[2], &cases[c].dir,
+                               &cases[c].ref, cases[c].dir_axis,
+                               cases[c].ref_axis);
+
+        /* Direction axis: dir normalized. */
+        DsVec3 p;
+        ds_vec3_normalize(&p, &cases[c].dir);
+        const DsVec3 *d = &out[cases[c].dir_axis];
+        DS_CHECK_NEAR(d->x, p.x, tol);
+        DS_CHECK_NEAR(d->y, p.y, tol);
+        DS_CHECK_NEAR(d->z, p.z, tol);
+
+        /* Reference axis: perpendicular to dir (checked below with the other
+         * pairs), in the plane of dir and ref, on the side of ref. These
+         * properties fix it without repeating the projection. */
+        DsVec3 r;
+        ds_vec3_normalize(&r, &cases[c].ref);
+        DsVec3 normal;
+        ds_vec3_cross(&normal, &p, &r);
+        const DsVec3 *s = &out[cases[c].ref_axis];
+        DS_CHECK_NEAR(ds_vec3_dot(s, &normal), 0.0, tol);
+        DS_CHECK(ds_vec3_dot(s, &r) > 0.0);
+
+        /* All three: orthonormal (R R^T = I) and right-handed (det R = +1). */
+        for (size_t i = 0; i < 3; ++i) {
+            for (size_t j = 0; j < 3; ++j) {
+                DS_CHECK_NEAR(ds_vec3_dot(&out[i], &out[j]),
+                              i == j ? 1.0 : 0.0, tol);
+            }
+        }
+        DsVec3 yz;
+        ds_vec3_cross(&yz, &out[1], &out[2]);
+        DS_CHECK_NEAR(ds_vec3_dot(&out[0], &yz), 1.0, tol);
+
+        if (ds_test_failures != failures_before) {
+            fprintf(stderr, "  in case %zu (dir_axis %d, ref_axis %d)\n", c,
+                    (int)cases[c].dir_axis, (int)cases[c].ref_axis);
+        }
+    }
 }

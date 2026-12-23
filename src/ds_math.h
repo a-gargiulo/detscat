@@ -42,10 +42,10 @@ typedef struct {
 } DsCVec3;
 
 typedef enum {
-    DS_AXIS_X,
-    DS_AXIS_Y,
-    DS_AXIS_Z,
-    DS_AXIS_CAMERA
+    DS_AXIS_X = 0,
+    DS_AXIS_Y = 1,
+    DS_AXIS_Z = 2,
+    DS_AXIS_COUNT = 3,
 } DsAxis;
 
 // DsVec3
@@ -62,8 +62,8 @@ void ds_vec3_centroid(DsVec3 *out, const void *varr, size_t n, size_t stride,
                         size_t pos_offset);
 void ds_vec3_perp_ref(DsVec3 *out, const DsVec3 *dir);
 void ds_vec3_basis_from_dir(DsVec3 *x_out, DsVec3 *y_out, DsVec3 *z_out, 
-                              const DsVec3 *dir, const DsVec3 *ref_vec,
-                              DsAxis primary_axis);
+                            const DsVec3 *dir, const DsVec3 *ref,
+                            DsAxis dir_axis, DsAxis ref_axis);
 
 // ---
 // TODO: to be refactored
