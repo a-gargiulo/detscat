@@ -15,6 +15,7 @@ static void test_math_bracket_value_returns_correct_bracket(void);
 static void test_math_bracket_value_two_nodes(void);
 static void test_vec3_mul_el_known_value(void);
 static void test_vec3_basis_from_dir_six_pairs(void);
+static void test_vec3_normalize_tiny(void);
 
 int main(void) {
     DS_RUN(test_cvec3_vdot_known_value);
@@ -25,6 +26,7 @@ int main(void) {
     DS_RUN(test_math_bracket_value_two_nodes);
     DS_RUN(test_vec3_mul_el_known_value);
     DS_RUN(test_vec3_basis_from_dir_six_pairs);
+    DS_RUN(test_vec3_normalize_tiny);
     return DS_TEST_RESULT();
 }
 
@@ -271,4 +273,14 @@ static void test_vec3_basis_from_dir_six_pairs(void) {
                     (int)cases[c].dir_axis, (int)cases[c].ref_axis);
         }
     }
+}
+
+static void test_vec3_normalize_tiny(void) {
+    /* Only an exactly zero vector has no direction; a short one is valid. */
+    DsVec3 v = {3e-20, 4e-20, 0.0};
+    DsVec3 n;
+    ds_vec3_normalize(&n, &v);
+    DS_CHECK_NEAR(n.x, 0.6, 4 * DBL_EPSILON);
+    DS_CHECK_NEAR(n.y, 0.8, 4 * DBL_EPSILON);
+    DS_CHECK_NEAR(n.z, 0.0, 0);
 }

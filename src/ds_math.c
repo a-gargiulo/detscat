@@ -97,7 +97,7 @@ void ds_vec3_normalize(DsVec3 *out, const DsVec3 *v) {
     assert(out && v);
 
     double len = ds_vec3_norm(v);
-    assert(len > 1e-12);
+    assert(len > 0.0);
 
     out->x = v->x / len;
     out->y = v->y / len;
