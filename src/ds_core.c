@@ -389,12 +389,22 @@ bool ds_load_data(DsContext *detscat, DsError *err) {
                                sizeof(DsPrtParticle),
                                offsetof(DsPrtParticle, position));
 
+    /* Calculation frame = DDSCAT lab frame (LFRAME), Eq. (5):
+     *   x' = laser direction
+     *   y' = world y projected perpendicular to the laser = e01
+     *   z' = x' x y' = e02
+     * The e01/e02 coefficients in the config refer to these axes. The DDSCAT
+     * runs must use e01 = (0,1,0); this is assumed here, not checked yet. */
     DsVec3 xprime, yprime, zprime;
-    ds_vec3_basis_from_dir(&xprime, &yprime, &zprime,
+    if (!ds_vec3_basis_from_dir(&xprime, &yprime, &zprime,
                            &detscat->cfg.light_source_direction,
                            &(DsVec3){0, 1, 0},
                            DS_AXIS_X,
-                           DS_AXIS_Y);
+                           DS_AXIS_Y)) {
+        DS_SET_ERROR(err, DS_ERR_INVALID_ARG,
+                     "light_source_direction=(%g, %g, %g) is zero, non-finite, or within 0.06 degrees of the reference +/-(0,1,0)", detscat->cfg.light_source_direction.x, detscat->cfg.light_source_direction.y, detscat->cfg.light_source_direction.z);
+        goto cleanup;
+    }
 
     ds_mat3_from_rows(&detscat->transform.rotation, 
                                       &xprime, &yprime, &zprime);

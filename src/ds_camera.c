@@ -17,12 +17,9 @@
 // --- Public API ---
 bool ds_camera_init(DsCamera *cam, const DsConfig *cfg, const DsTransform *glob_t, DsError *err) {
     assert(cam && cfg);
-    (void)err;  /* no failure modes left; input checks (degenerate directions) come in Phase 1 */
-
 
     // Forward (view direction) in CALC frame
     ds_mat3_mul_vec3(&cam->axes.n, &glob_t->rotation, &cfg->camera_direction);
-    ds_vec3_normalize(&cam->axes.n, &cam->axes.n);
 
 
     // Build right and up axes from "preferred up" direction 
@@ -30,7 +27,11 @@ bool ds_camera_init(DsCamera *cam, const DsConfig *cfg, const DsTransform *glob_
     DsVec3 preferred_up_calc;
     ds_mat3_mul_vec3(&preferred_up_calc, &glob_t->rotation, &preferred_up_global);
     
-    ds_vec3_basis_from_dir(&cam->axes.r, &cam->axes.u, &cam->axes.n, &cam->axes.n, &preferred_up_calc, DS_AXIS_Z, DS_AXIS_Y);
+    if(!ds_vec3_basis_from_dir(&cam->axes.r, &cam->axes.u, &cam->axes.n, &cam->axes.n, &preferred_up_calc, DS_AXIS_Z, DS_AXIS_Y)) {
+        DS_SET_ERROR(err, DS_ERR_INVALID_ARG,
+                     "camera_direction=(%g, %g, %g) is zero, non-finite, or within 0.06 degrees of the reference +/-(0,-1,0)", cfg->camera_direction.x, cfg->camera_direction.y, cfg->camera_direction.z);
+        return false;
+    }
 
     // Rotation matrix CALC -> CAMERA
     ds_mat3_from_rows(&cam->extrinsics.rotation, &cam->axes.r, &cam->axes.u, &cam->axes.n);

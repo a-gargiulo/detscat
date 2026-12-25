@@ -18,6 +18,11 @@ M = 101, FFT grid N = 256, `write_fields = true`. Particles: `tests/data/test_sp
 with the same camera, so part of the pupil (φ up to ≈ 92°) is outside the table, and the ctest test
 `scene_out_of_table_error` passes only if detscat stops with the range error.
 
+`laser_parallel_ref` (laser along world y: ê01 undefined) and `camera_parallel_up` (camera looking
+along −y, parallel to the up vector: roll undefined) have only a `scene.cfg` and use the particles of
+`single_on_axis`. Their tests `scene_<name>_error` pass only if detscat stops with an error naming
+the config key.
+
 The image distance in the current code comes from |camera position| (known issue 2), so the
 lab origin acts as the focus and the camera must be farther than f from it.
 

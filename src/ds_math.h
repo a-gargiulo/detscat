@@ -60,10 +60,11 @@ void ds_vec3_scale(DsVec3 *out, const DsVec3 *v, double s);
 void ds_vec3_normalize(DsVec3 *out, const DsVec3 *v);
 void ds_vec3_centroid(DsVec3 *out, const void *varr, size_t n, size_t stride,
                         size_t pos_offset);
-void ds_vec3_perp_ref(DsVec3 *out, const DsVec3 *dir);
-void ds_vec3_basis_from_dir(DsVec3 *x_out, DsVec3 *y_out, DsVec3 *z_out, 
+bool ds_vec3_basis_from_dir(DsVec3 *x_out, DsVec3 *y_out, DsVec3 *z_out,
                             const DsVec3 *dir, const DsVec3 *ref,
                             DsAxis dir_axis, DsAxis ref_axis);
+bool ds_vec3_iszero(const DsVec3 *v);
+bool ds_vec3_isfinite(const DsVec3 *v);
 
 // ---
 // TODO: to be refactored

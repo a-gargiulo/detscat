@@ -16,6 +16,9 @@ static void test_math_bracket_value_two_nodes(void);
 static void test_vec3_mul_el_known_value(void);
 static void test_vec3_basis_from_dir_six_pairs(void);
 static void test_vec3_normalize_tiny(void);
+static void test_vec3_basis_from_dir_rejects_degenerate(void);
+static void test_vec3_basis_from_dir_near_threshold(void);
+static void test_vec3_basis_from_dir_ignores_length(void);
 
 int main(void) {
     DS_RUN(test_cvec3_vdot_known_value);
@@ -27,6 +30,9 @@ int main(void) {
     DS_RUN(test_vec3_mul_el_known_value);
     DS_RUN(test_vec3_basis_from_dir_six_pairs);
     DS_RUN(test_vec3_normalize_tiny);
+    DS_RUN(test_vec3_basis_from_dir_rejects_degenerate);
+    DS_RUN(test_vec3_basis_from_dir_near_threshold);
+    DS_RUN(test_vec3_basis_from_dir_ignores_length);
     return DS_TEST_RESULT();
 }
 
@@ -283,4 +289,80 @@ static void test_vec3_normalize_tiny(void) {
     DS_CHECK_NEAR(n.x, 0.6, 4 * DBL_EPSILON);
     DS_CHECK_NEAR(n.y, 0.8, 4 * DBL_EPSILON);
     DS_CHECK_NEAR(n.z, 0.0, 0);
+}
+
+static void test_vec3_basis_from_dir_rejects_degenerate(void) {
+    const struct {
+        const char *name;
+        DsVec3 dir;
+        DsVec3 ref;
+    } cases[] = {
+        {"parallel",       {1.0, 2.0, 3.0},   {1.0, 2.0, 3.0}},
+        {"antiparallel",   {1.0, 2.0, 3.0},   {-1.0, -2.0, -3.0}},
+        {"parallel long",  {1.0, 2.0, 3.0},   {1e9, 2e9, 3e9}},
+        {"parallel short", {1.0, 2.0, 3.0},   {1e-9, 2e-9, 3e-9}},
+        /* sin(angle) = 0.9e-3, limit 1e-3 */
+        {"below limit",    {0.9e-3, 1.0, 0.0}, {0.0, 1.0, 0.0}},
+        {"below, anti",    {0.9e-3, 1.0, 0.0}, {0.0, -1.0, 0.0}},
+        {"zero dir",       {0.0, 0.0, 0.0},   {0.0, 1.0, 0.0}},
+        {"zero ref",       {1.0, 0.0, 0.0},   {0.0, 0.0, 0.0}},
+        {"NaN dir",        {NAN, 1.0, 0.0},   {0.0, 1.0, 0.0}},
+        {"NaN ref",        {1.0, 0.0, 0.0},   {0.0, 1.0, NAN}},
+        {"inf dir",        {INFINITY, 0.0, 0.0}, {0.0, 1.0, 0.0}},
+        {"inf ref",        {1.0, 0.0, 0.0},   {0.0, INFINITY, 0.0}},
+    };
+
+    for (size_t c = 0; c < sizeof cases / sizeof cases[0]; ++c) {
+        int failures_before = ds_test_failures;
+
+        DsVec3 out[3] = {{9.0, 9.0, 9.0}, {9.0, 9.0, 9.0}, {9.0, 9.0, 9.0}};
+        DS_CHECK(!ds_vec3_basis_from_dir(&out[0], &out[1], &out[2],
+                                         &cases[c].dir, &cases[c].ref,
+                                         DS_AXIS_X, DS_AXIS_Y));
+        /* Outputs must be left alone. */
+        for (size_t i = 0; i < 3; ++i) {
+            DS_CHECK_NEAR(out[i].x, 9.0, 0);
+            DS_CHECK_NEAR(out[i].y, 9.0, 0);
+            DS_CHECK_NEAR(out[i].z, 9.0, 0);
+        }
+
+        if (ds_test_failures != failures_before) {
+            fprintf(stderr, "  in case \"%s\"\n", cases[c].name);
+        }
+    }
+}
+
+static void test_vec3_basis_from_dir_near_threshold(void) {
+    /* sin(angle) ~ 1.14e-3, just above the limit of 1e-3. The projection of
+     * ref cancels all but ~1e-3 of it, so round-off grows to ~DBL_EPSILON/1e-3;
+     * hence a looser tolerance than in the six-pair test. */
+    const double tol = 1e-12;
+    DsVec3 dir = {1.1e-3, 1.0, 0.3e-3};
+    DsVec3 ref = {0.0, 1.0, 0.0};
+    DsVec3 out[3] = {{NAN, NAN, NAN}, {NAN, NAN, NAN}, {NAN, NAN, NAN}};
+    DS_CHECK(ds_vec3_basis_from_dir(&out[0], &out[1], &out[2], &dir, &ref,
+                                    DS_AXIS_X, DS_AXIS_Y));
+
+    for (size_t i = 0; i < 3; ++i) {
+        for (size_t j = 0; j < 3; ++j) {
+            DS_CHECK_NEAR(ds_vec3_dot(&out[i], &out[j]), i == j ? 1.0 : 0.0,
+                          tol);
+        }
+    }
+    DsVec3 yz;
+    ds_vec3_cross(&yz, &out[1], &out[2]);
+    DS_CHECK_NEAR(ds_vec3_dot(&out[0], &yz), 1.0, tol);
+}
+
+static void test_vec3_basis_from_dir_ignores_length(void) {
+    /* Perpendicular but very short inputs: a valid frame, with ref on the
+     * requested axis and not replaced by some other direction. */
+    DsVec3 dir = {1e-13, 0.0, 0.0};
+    DsVec3 ref = {0.0, 0.0, 1e-13};
+    DsVec3 x = {NAN, NAN, NAN}, y = x, z = x;
+    DS_CHECK(ds_vec3_basis_from_dir(&x, &y, &z, &dir, &ref, DS_AXIS_X,
+                                    DS_AXIS_Y));
+    DS_CHECK_NEAR(x.x, 1.0, DBL_EPSILON);
+    DS_CHECK_NEAR(y.z, 1.0, DBL_EPSILON);
+    DS_CHECK_NEAR(z.y, -1.0, DBL_EPSILON);
 }

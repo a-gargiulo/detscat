@@ -32,6 +32,24 @@ add_test(NAME scene_out_of_table_error
 set_tests_properties(scene_out_of_table_error PROPERTIES
     PASS_REGULAR_EXPRESSION "outside its DDSCAT table")
 
+# --- Error path: laser parallel to world y (e01 undefined) and camera parallel to the up vector
+# (roll undefined) must stop with an error naming the config key. One test per caller.
+file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/scenes/laser_parallel_ref)
+add_test(NAME scene_laser_parallel_ref_error
+    COMMAND $<TARGET_FILE:detscat_cli> -o ${CMAKE_CURRENT_BINARY_DIR}/scenes/laser_parallel_ref
+            tests/scenes/laser_parallel_ref/scene.cfg
+    WORKING_DIRECTORY ${PROJECT_SOURCE_DIR})
+set_tests_properties(scene_laser_parallel_ref_error PROPERTIES
+    PASS_REGULAR_EXPRESSION "light_source_direction=\\(0, 1, 0\\) is zero, non-finite, or within")
+
+file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/scenes/camera_parallel_up)
+add_test(NAME scene_camera_parallel_up_error
+    COMMAND $<TARGET_FILE:detscat_cli> -o ${CMAKE_CURRENT_BINARY_DIR}/scenes/camera_parallel_up
+            tests/scenes/camera_parallel_up/scene.cfg
+    WORKING_DIRECTORY ${PROJECT_SOURCE_DIR})
+set_tests_properties(scene_camera_parallel_up_error PROPERTIES
+    PASS_REGULAR_EXPRESSION "camera_direction=\\(0, -1, 0\\) is zero, non-finite, or within")
+
 # --- Scene tests: run detscat on tests/scenes/<name>, compare with tests/reference/ ---------
 # Optional: need Python 3 with NumPy (not needed to build detscat). Run from the repository
 # root because scene paths are relative to it; outputs go to the build tree.

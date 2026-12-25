@@ -126,59 +126,55 @@ void ds_vec3_centroid(DsVec3 *out, const void *varr, size_t n, size_t stride,
     out->z *= inv_n;
 }
 
-void ds_vec3_perp_ref(DsVec3 *out, const DsVec3 *dir) {
-    assert(out && dir);
-
-    DsVec3 n;
-    ds_vec3_normalize(&n, dir);
-
-    DsVec3 ref; 
-    if (fabs(n.x) <= fabs(n.y) && fabs(n.x) <= fabs(n.z)) {
-        ref = (DsVec3){1.0, 0, 0};
-    } else if (fabs(n.y) <= fabs(n.z)) {
-        ref = (DsVec3){0, 1.0, 0};
-    } else {
-        ref = (DsVec3){0, 0, 1.0};
-    }
-
-    DsVec3 proj;
-    ds_vec3_scale(&proj, &n, ds_vec3_dot(&ref, &n));
-    ds_vec3_sub(&ref, &ref, &proj);
-
-    ds_vec3_normalize(out, &ref);
+bool ds_vec3_iszero(const DsVec3 *v) {
+    assert(v);
+    return v->x == 0.0 && v->y == 0.0 && v->z == 0.0;
 }
 
-void ds_vec3_basis_from_dir(DsVec3 *out_x, DsVec3 *out_y, DsVec3 *out_z,
+bool ds_vec3_isfinite(const DsVec3 *v) {
+    assert(v);
+    return isfinite(v->x) && isfinite(v->y) && isfinite(v->z);
+}
+
+/* sin of the smallest allowed angle between ref and ±dir (~0.06 deg) */
+#define DS_BASIS_MIN_SIN 1e-3
+
+static bool ds_vec3_basis_inputs_valid(const DsVec3 *dir, const DsVec3 *ref) {
+    if (!ds_vec3_isfinite(dir) || !ds_vec3_isfinite(ref)) return false;
+    if (ds_vec3_iszero(dir) || ds_vec3_iszero(ref)) return false;
+
+    DsVec3 d, r, c;
+    ds_vec3_normalize(&d, dir);
+    ds_vec3_normalize(&r, ref);
+    ds_vec3_cross(&c, &d, &r);
+
+    /* |d x r| = sin(angle) for unit vectors */
+    return ds_vec3_norm(&c) > DS_BASIS_MIN_SIN;
+}
+
+bool ds_vec3_basis_from_dir(DsVec3 *out_x, DsVec3 *out_y, DsVec3 *out_z,
                             const DsVec3 *dir, const DsVec3 *ref,
                             DsAxis dir_axis, DsAxis ref_axis) {
-    assert(dir && out_x && out_y && out_z);
+    assert(dir && ref && out_x && out_y && out_z);
     assert((unsigned int)dir_axis < DS_AXIS_COUNT);
     assert((unsigned int)ref_axis < DS_AXIS_COUNT);
     assert(dir_axis != ref_axis);
+
+    if (!ds_vec3_basis_inputs_valid(dir, ref)) return false;
 
     DsVec3 *output_map[] = {out_x, out_y, out_z};
 
     DsVec3 primary;
     ds_vec3_normalize(&primary, dir);
 
-    DsVec3 secondary;
-    if (ref) {
-        secondary = *ref;
+    DsVec3 secondary = *ref;
 
-        DsVec3 proj;
-        double dot = ds_vec3_dot(&secondary, &primary);
-        ds_vec3_scale(&proj, &primary, dot);
-        ds_vec3_sub(&secondary, &secondary, &proj);
+    DsVec3 proj;
+    double dot = ds_vec3_dot(&secondary, &primary);
+    ds_vec3_scale(&proj, &primary, dot);
+    ds_vec3_sub(&secondary, &secondary, &proj);
 
-        double sec_mag = ds_vec3_norm(&secondary);
-        if (sec_mag < 1e-12) {
-            ds_vec3_perp_ref(&secondary, &primary);
-        } else {
-            ds_vec3_normalize(&secondary, &secondary);
-        }
-    } else {
-        ds_vec3_perp_ref(&secondary, &primary);
-    }
+    ds_vec3_normalize(&secondary, &secondary);
 
     *output_map[dir_axis] = primary;
     *output_map[ref_axis] = secondary;
@@ -192,9 +188,10 @@ void ds_vec3_basis_from_dir(DsVec3 *out_x, DsVec3 *out_y, DsVec3 *out_z,
         ds_vec3_cross(&tertiary, &secondary, &primary);
         remaining_axis = (dir_axis + 1) % DS_AXIS_COUNT;
     }
-    assert(ds_vec3_norm(&tertiary) > 1e-12);
     ds_vec3_normalize(&tertiary, &tertiary);
     *output_map[remaining_axis] = tertiary;
+
+    return true;
 }
 
 // =============================================================================
