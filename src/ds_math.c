@@ -353,31 +353,22 @@ void ds_vec3_orientation_to_angles(const DsVec3 *v1, const DsVec3 *v2,
                                              double *theta, double *beta,
                                              double *phi) {
     assert(v1 && v2 && theta && beta && phi);
-    
-    DsVec3 x_ref = {1, 0, 0};
 
-    *theta = acos(v1->x) * 180.0 / DS_PI;
-    *phi = atan2(v1->z, v1->y) * 180.0 / DS_PI;
+    /* atan2 instead of acos(v1->x): no NaN from round-off, accurate near the poles */
+    double theta_rad = atan2(hypot(v1->y, v1->z), v1->x);
+    double phi_rad = atan2(v1->z, v1->y);
 
-    // v2_ref
-    DsVec3 v2_ref;
-    if (*theta == 0 && *phi == 0) {
-        v2_ref = (DsVec3){0.0, 1.0, 0.0};
-    } else {
-        DsVec3 tmp;
-        ds_vec3_scale(&tmp, v1, ds_vec3_dot(v1, &x_ref));
-        ds_vec3_sub(&v2_ref, &tmp, &x_ref);
-        ds_vec3_normalize(&v2_ref, &v2_ref);
-    }
+    /* v2 at beta = 0 and beta = 90 deg (see ds_vec3_angles_to_orientation).
+     * Unit vectors also for v1 = +/-x, where phi is whatever atan2 returns and
+     * beta takes the rest of the rotation. */
+    DsVec3 v2_ref = {-sin(theta_rad), cos(theta_rad) * cos(phi_rad),
+                     cos(theta_rad) * sin(phi_rad)};
+    DsVec3 v3_ref = {0.0, -sin(phi_rad), cos(phi_rad)};
+    double beta_rad = atan2(ds_vec3_dot(v2, &v3_ref), ds_vec3_dot(v2, &v2_ref));
 
-    // v3_ref
-    DsVec3 v3_ref;
-    ds_vec3_cross(&v3_ref, v1, &v2_ref);
-    ds_vec3_normalize(&v3_ref, &v3_ref);
-
-    *beta = atan2(
-        ds_vec3_dot(v2, &v3_ref),
-        ds_vec3_dot(v2, &v2_ref)) * 180.0 / DS_PI;
+    *theta = theta_rad * 180.0 / DS_PI;
+    *beta = beta_rad * 180.0 / DS_PI;
+    *phi = phi_rad * 180.0 / DS_PI;
 }
 
 void ds_vec3_angles_to_orientation(double theta, double beta,
