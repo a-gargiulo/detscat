@@ -72,6 +72,15 @@ if(Python3_Interpreter_FOUND AND NOT DS_NUMPY_MISSING)
                 --out ${CMAKE_CURRENT_BINARY_DIR}/scenes/${scene}
             WORKING_DIRECTORY ${PROJECT_SOURCE_DIR})
     endforeach()
+
+    # No laser light: nothing but the scattered field may end up in the outputs.
+    add_test(NAME scene_no_light
+        COMMAND ${Python3_EXECUTABLE} ${PROJECT_SOURCE_DIR}/scripts/scene_test.py
+            --detscat $<TARGET_FILE:detscat_cli>
+            --scene tests/scenes/no_light
+            --expect-zero
+            --out ${CMAKE_CURRENT_BINARY_DIR}/scenes/no_light
+        WORKING_DIRECTORY ${PROJECT_SOURCE_DIR})
 else()
     message(STATUS "Python 3 with NumPy not found: scene tests skipped")
 endif()

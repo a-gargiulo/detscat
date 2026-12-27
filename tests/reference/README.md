@@ -11,7 +11,9 @@ Debug and Release builds on one machine.
   the scene tests always pass and every change to them has a stated reason. It does **not**
   mean "verified against an independent reference" (that is the Mie test, Phase 1 step 7).
   Generated first after the `.fml` parser fix (rows of every plane after the first were shifted
-  by one per plane), which changed the field by ~73 % of its maximum.
+  by one per plane), which changed the field by ~73 % of its maximum. Regenerated when the
+  camera translation was removed from the aperture field: a constant 0.6 (V/m) less in its
+  camera-z component, nothing else.
 - `before_fixes/`: the behaviour before any Phase 1 fix, kept for comparison until the end of
   Phase 1, then deleted. Computed with the misaligned `.fml` tables, so it was never correct.
 

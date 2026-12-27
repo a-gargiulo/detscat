@@ -264,14 +264,6 @@ void ds_cvec3_normalize(DsCVec3 *out, const DsCVec3 *v) {
     *out = (DsCVec3){v->x / norm, v->y / norm, v->z / norm};
 }
 
-/* Only used by known issue 1 (notes, Appendix B): adds a translation to a
- * field. Removed in Phase 1, step 3. Do not use. */
-void ds_cvec3_add_vec3(DsCVec3 *out, const DsCVec3 *a, const DsVec3 *b) {
-    assert(out && a && b);
-
-    *out = (DsCVec3){a->x + b->x, a->y + b->y, a->z + b->z};
-}
-
 // =============================================================================
 // COMPLEX VEC2
 // =============================================================================

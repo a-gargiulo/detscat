@@ -1097,7 +1097,7 @@ bool ds_simulation_run(DsContext *detscat, DsError *err) {
         ds_cvec2_scale(&E_s, &E_s, exp_glob_phase);
         ds_cvec2_scale(&E_s, &E_s, 1 / (k * r));
 
-        // Rotate to camera frame 
+        // Rotate to camera frame (a field is only rotated, never translated)
         double theta_rad = theta * DS_PI / 180.0;
         double phi_rad = phi * DS_PI / 180.0;
 
@@ -1110,11 +1110,7 @@ bool ds_simulation_run(DsContext *detscat, DsError *err) {
 
         DsCVec3 cE_s;
         ds_mat3_mul_cvec3(&cE_s, &detscat->cam.extrinsics.rotation, &wE_s);
-        /* BUG: known issue 1 (notes, Appendix B), fixed in Phase 1, step 3 */
-        ds_cvec3_add_vec3(&cE_s, &cE_s, &detscat->cam.extrinsics.translation);
 
-
-        
         // Populate aperture fields 
         double complex E[3] = {cE_s.x, cE_s.y, cE_s.z};
 

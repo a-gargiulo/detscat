@@ -14,6 +14,9 @@ M = 101, FFT grid N = 256, `write_fields = true`. Particles: `tests/data/test_sp
 | `three_depths` | (0, 0, −500), (100, 50, 0), (−100, −50, 500): near the axis, at three depths |
 | `off_axis` | (300, 0, 0), (0, 300, 0), (−200, −200, 0), (250, −150, 0): one object plane |
 
+`no_light` is `three_depths` with zero pulse energy (only a `scene.cfg`). It has no references: the
+aperture field and the intensity must be exactly zero.
+
 `out_of_table` is not compared with references: it uses `tests/data/test_sphere_phi90` (φ = 0°–88°)
 with the same camera, so part of the pupil (φ up to ≈ 92°) is outside the table, and the ctest test
 `scene_out_of_table_error` passes only if detscat stops with the range error.

@@ -13,6 +13,8 @@ Tolerance: max|new - ref| <= RTOL * max|ref| per array. Same build and machine g
 bit-identical results (also for any OMP_NUM_THREADS); RTOL only absorbs round-off from a
 different compiler, flags or FFTW build. Any physics or indexing change is many orders of
 magnitude larger.
+
+With --expect-zero instead of --ref, both fields must be exactly zero.
 """
 import argparse
 import pathlib
@@ -30,10 +32,16 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--detscat", required=True, type=pathlib.Path)
     ap.add_argument("--scene", required=True, type=pathlib.Path)
-    ap.add_argument("--ref", required=True, type=pathlib.Path)
+    ap.add_argument("--ref", type=pathlib.Path)
     ap.add_argument("--out", required=True, type=pathlib.Path)
     ap.add_argument("--update", action="store_true", help="rewrite the references")
+    ap.add_argument("--expect-zero", action="store_true",
+                    help="require exactly zero fields; no references")
     args = ap.parse_args()
+    if args.expect_zero == (args.ref is not None):
+        ap.error("give either --ref or --expect-zero")
+    if args.update and args.expect_zero:
+        ap.error("--update needs --ref")
 
     args.out.mkdir(parents=True, exist_ok=True)
     run = subprocess.run(
@@ -53,6 +61,14 @@ def main() -> int:
         return 0
 
     ok = True
+    if args.expect_zero:
+        for name in FIELDS:
+            peak = np.abs(np.load(args.out / name)).max()
+            status = "PASS" if peak == 0 else "FAIL"  # NaN also fails
+            ok &= status == "PASS"
+            print(f"{status} {name}: max|value| = {peak:.3e}, expected 0")
+        return 0 if ok else 1
+
     for name in FIELDS:
         new, ref = np.load(args.out / name), np.load(args.ref / name)
         if new.shape != ref.shape or new.dtype != ref.dtype:
