@@ -1054,14 +1054,9 @@ bool ds_simulation_run(DsContext *detscat, DsError *err) {
         ds_vec3_scale(&k_s, &k_s, k);
 
         double phi = atan2(k_s.z, k_s.y) * 180.0 / DS_PI;
-        double theta = acos(k_s.x / k) * 180.0 / DS_PI;
-
-
-
-
-
-
-
+        /* atan2 instead of acos(k_s.x / k): no NaN from round-off, accurate
+         * near forward and backward scattering */
+        double theta = atan2(hypot(k_s.y, k_s.z), k_s.x) * 180.0 / DS_PI;
 
         // Sum over particles 
         DsCVec2 E_s = {0};
