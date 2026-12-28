@@ -10,6 +10,14 @@ target_compile_options(test_math PRIVATE ${DS_WARNING_FLAGS})
 
 add_test(NAME math COMMAND test_math)
 
+add_executable(test_transform test_transform.c)
+
+target_link_libraries(test_transform PRIVATE detscat::detscat m)
+target_include_directories(test_transform PRIVATE ${PROJECT_SOURCE_DIR}/src)
+target_compile_options(test_transform PRIVATE ${DS_WARNING_FLAGS})
+
+add_test(NAME transform COMMAND test_transform)
+
 add_executable(test_ddscat test_ddscat.c)
 
 target_link_libraries(test_ddscat PRIVATE detscat::detscat m)

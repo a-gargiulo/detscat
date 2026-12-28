@@ -406,15 +406,14 @@ bool ds_load_data(DsContext *detscat, DsError *err) {
         goto cleanup;
     }
 
-    ds_mat3_from_rows(&detscat->transform.rotation, 
-                                      &xprime, &yprime, &zprime);
-    ds_mat3_mul_vec3(&detscat->transform.translation, &detscat->transform.rotation, &centroid);
-    ds_vec3_scale(&detscat->transform.translation, &detscat->transform.translation, -1);
+    DsMat3 R_tmp;
+    ds_mat3_from_rows(&R_tmp, &xprime, &yprime, &zprime);
+
+    ds_transform_from_origin(&detscat->transform, &R_tmp, &centroid);
 
     ds_prt_transform(detscat->prt.particles,
                           detscat->prt.n_particles,
-                          &detscat->transform.translation,
-                          &detscat->transform.rotation);
+                          &detscat->transform);
 
     // DDSCAT
     DsFmlCache fml_cache = {0};
@@ -1046,8 +1045,8 @@ bool ds_simulation_run(DsContext *detscat, DsError *err) {
         }
 
         DsVec3 r_aperture;
-        ds_camera_c2w(&r_aperture, &(DsVec3){XI[i], ETA[i], 0.0}, 
-                           &detscat->cam);
+        ds_transform_point_inv(&r_aperture, &detscat->cam.extrinsics,
+                               &(DsVec3){XI[i], ETA[i], 0.0});
 
         DsVec3 k_s;
         ds_vec3_normalize(&k_s, &r_aperture);
@@ -1109,7 +1108,7 @@ bool ds_simulation_run(DsContext *detscat, DsError *err) {
         DsCVec3 wE_s = {wE_s_x, wE_s_y, wE_s_z};
 
         DsCVec3 cE_s;
-        ds_mat3_mul_cvec3(&cE_s, &detscat->cam.extrinsics.rotation, &wE_s);
+        ds_transform_cvec(&cE_s, &detscat->cam.extrinsics, &wE_s);
 
         // Populate aperture fields 
         double complex E[3] = {cE_s.x, cE_s.y, cE_s.z};

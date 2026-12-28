@@ -47,7 +47,6 @@ void ds_prt_free(DsPrt *prt);
 bool ds_prt_load(const char *prt_file_path, DsPrt *prt, DsError *err);
 void ds_prt_free_subset(DsPrt *prt, size_t types_count,
                              size_t particles_count);
-void ds_prt_transform(DsPrtParticle *particles, size_t n, const DsVec3 *origin, const DsMat3 *rotmat);
 void ds_prt_orientation_vec_to_angles(DsPrt *prt);
 
 #endif  // DS_PRT_H

@@ -24,11 +24,6 @@ typedef struct {
 } DsCameraIntrinsic;
 
 typedef struct {
-    DsVec3 translation;
-    DsMat3 rotation;
-} DsCameraExtrinsic;
-
-typedef struct {
     DsVec3 r;
     DsVec3 u;
     DsVec3 n;
@@ -39,7 +34,7 @@ typedef struct {
     DsImage image;
     DsCameraAxes axes;
     DsCameraIntrinsic intrinsics;
-    DsCameraExtrinsic extrinsics;
+    DsTransform extrinsics;
     double f_number;
 } DsCamera;
 
@@ -48,10 +43,6 @@ bool ds_camera_init(DsCamera *cam, const DsConfig *cfg, const DsTransform *glob_
 void ds_camera_free(DsCamera *cam);
 
 int ds_camera_get_pixel_index(int u, int v, const DsImage *img);
-
-
-void ds_camera_w2c(DsVec3 *pc, const DsVec3 *pw, const DsCamera *cam);
-void ds_camera_c2w(DsVec3 *pw, const DsVec3 *pc, const DsCamera *cam); 
 
 // void ds_camera_pixel_coordinate_to_world(DsVec3 *p, int u, int v, const DsCamera *cam);
 

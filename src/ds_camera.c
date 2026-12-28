@@ -16,16 +16,16 @@
 
 // --- Public API ---
 bool ds_camera_init(DsCamera *cam, const DsConfig *cfg, const DsTransform *glob_t, DsError *err) {
-    assert(cam && cfg);
+    assert(cam && cfg && glob_t);
 
     // Forward (view direction) in CALC frame
-    ds_mat3_mul_vec3(&cam->axes.n, &glob_t->rotation, &cfg->camera_direction);
-
+    ds_transform_vec(&cam->axes.n, glob_t, &cfg->camera_direction);
 
     // Build right and up axes from "preferred up" direction 
     DsVec3 preferred_up_global = (DsVec3){0, -1, 0};
     DsVec3 preferred_up_calc;
-    ds_mat3_mul_vec3(&preferred_up_calc, &glob_t->rotation, &preferred_up_global);
+
+    ds_transform_vec(&preferred_up_calc, glob_t, &preferred_up_global);
     
     if(!ds_vec3_basis_from_dir(&cam->axes.r, &cam->axes.u, &cam->axes.n, &cam->axes.n, &preferred_up_calc, DS_AXIS_Z, DS_AXIS_Y)) {
         DS_SET_ERROR(err, DS_ERR_INVALID_ARG,
@@ -34,20 +34,15 @@ bool ds_camera_init(DsCamera *cam, const DsConfig *cfg, const DsTransform *glob_
     }
 
     // Rotation matrix CALC -> CAMERA
-    ds_mat3_from_rows(&cam->extrinsics.rotation, &cam->axes.r, &cam->axes.u, &cam->axes.n);
+    DsMat3 R_tmp;
+    ds_mat3_from_rows(&R_tmp, &cam->axes.r, &cam->axes.u, &cam->axes.n);
 
+    // Camera center (origin of the CAMERA frame) in CALC frame
+    DsVec3 center_calc;
+    ds_transform_point(&center_calc, glob_t, &cfg->camera_center_position_m);
 
-    // Translation vector - Camera center in CAMERA frame 
-    DsVec3 cam_cntr_rot1;
-    DsVec3 cam_cntr_rot2;
-    DsVec3 cam_cntr_t1;
-    // camera center expressed in CALC frame
-    ds_mat3_mul_vec3(&cam_cntr_rot1, &glob_t->rotation, &cfg->camera_center_position_m); 
-    ds_vec3_add(&cam_cntr_t1, &cam_cntr_rot1, &glob_t->translation);
-    // find translation in CAMERA frame
-    ds_mat3_mul_vec3(&cam_cntr_rot2, &cam->extrinsics.rotation, &cam_cntr_t1);
-    ds_vec3_scale(&cam->extrinsics.translation, &cam_cntr_rot2, -1);
-
+    // Transform CALC -> CAMERA
+    ds_transform_from_origin(&cam->extrinsics, &R_tmp, &center_calc);
 
     // Camera intrinsics
     cam->intrinsics.f = cfg->focal_length_mm * DS_CONST_MM2M;
@@ -70,26 +65,9 @@ void ds_camera_free(DsCamera *cam) {
 
     cam->axes = (DsCameraAxes){0};
     cam->intrinsics = (DsCameraIntrinsic){0};
-    cam->extrinsics = (DsCameraExtrinsic){0};
+    cam->extrinsics = (DsTransform){0};
     cam->image.width = 0;
     cam->image.height = 0;
-}
-
-void ds_camera_w2c(DsVec3 *pc, const DsVec3 *pw, const DsCamera *cam) {
-    assert(pc && pw && cam);
-
-    ds_mat3_mul_vec3(pc, &cam->extrinsics.rotation, pw);
-    ds_vec3_add(pc, pc, &cam->extrinsics.translation);
-}
-
-void ds_camera_c2w(DsVec3 *pw, const DsVec3 *pc, const DsCamera *cam) {
-    assert(pc && pw && cam);
-
-    DsMat3 rotmat;
-
-    ds_vec3_sub(pw, pc, &cam->extrinsics.translation);
-    ds_mat3_transpose(&rotmat, &cam->extrinsics.rotation);
-    ds_mat3_mul_vec3(pw, &rotmat, pw);
 }
 
 // void ds_camera_pixel_coordinate_to_world(DsVec3 *p, int u, int v, const DsCamera *cam) {
