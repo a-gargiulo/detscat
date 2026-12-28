@@ -1100,6 +1100,44 @@ static bool ds_parser_initial_par(const char *line,
         }
 
         ctx->state = DS_PAR_STATE_PARSE_SCAT_PLANES;
+    } else if (strstr(line, "CMDFRM")) {
+        char frame_type[8];
+        if (sscanf(line, "'%7[^']", frame_type) != 1) {
+            DS_PARSER_SET_ERROR(parser, DS_PARSER_ERR_FORMAT,
+                             "Invalid CMDFRM format at line %d",
+                             parser->line_number);
+            return false;
+        }
+
+        /* Scattering angles must refer to the lab frame, Eq. (5) */
+        if (strcmp(frame_type, "LFRAME") != 0) {
+            DS_PARSER_SET_ERROR(parser, DS_PARSER_ERR_FORMAT,
+                             "CMDFRM must be 'LFRAME', but got '%s' at line %d",
+                             frame_type,
+                             parser->line_number);
+            return false;
+        }
+
+        ctx->cmdfrm_found = true;
+    } else if (strstr(line, "IORTH")) {
+        int iorth;
+        if (sscanf(line, "%d", &iorth) != 1) {
+            DS_PARSER_SET_ERROR(parser, DS_PARSER_ERR_FORMAT,
+                             "Invalid IORTH format at line %d",
+                             parser->line_number);
+            return false;
+        }
+
+        /* 1 = only e01 computed: f_12 and f_22 would be missing */
+        if (iorth != 2) {
+            DS_PARSER_SET_ERROR(parser, DS_PARSER_ERR_FORMAT,
+                             "IORTH must be 2, but got %d at line %d",
+                             iorth,
+                             parser->line_number);
+            return false;
+        }
+
+        ctx->iorth_found = true;
     } else if (strstr(line, "NBETA")) {    
         if (!ds_parser_parse_sampling_params_par(
             line, "BETA", ctx, parser, false))
@@ -1993,6 +2031,36 @@ bool ds_parser_check_final_state_par(DsParser *parser,
         DS_PARSER_SET_ERROR(parser, DS_PARSER_ERR_FORMAT,
                          "Expected %zu scattering planes but got %zu",
                          ctxt->par->n_scat_planes, ctxt->scat_planes_parsed);
+        ds_ddscat_par_free_subset(ctxt->par, ctxt->components_allocated);
+        return false;
+    }
+
+    if (!ctxt->cmdfrm_found) {
+        DS_PARSER_SET_ERROR(parser, DS_PARSER_ERR_FORMAT,
+                         "No CMDFRM line found (must be 'LFRAME')");
+        ds_ddscat_par_free_subset(ctxt->par, ctxt->components_allocated);
+        return false;
+    }
+
+    if (!ctxt->iorth_found) {
+        DS_PARSER_SET_ERROR(parser, DS_PARSER_ERR_FORMAT,
+                         "No IORTH line found (must be 2)");
+        ds_ddscat_par_free_subset(ctxt->par, ctxt->components_allocated);
+        return false;
+    }
+
+    /* e01 = y' axis of the calculation frame. Exact comparison: the values come
+     * straight from the file; without that line e01 is zero and fails too. */
+    const DsCVec3 *e01 = &ctxt->par->e01;
+    if (creal(e01->x) != 0.0 || cimag(e01->x) != 0.0 ||
+        creal(e01->y) != 1.0 || cimag(e01->y) != 0.0 ||
+        creal(e01->z) != 0.0 || cimag(e01->z) != 0.0) {
+        DS_PARSER_SET_ERROR(parser, DS_PARSER_ERR_FORMAT,
+                         "Polarization state e01 must be (0, 1, 0), but got "
+                         "(%g%+gi, %g%+gi, %g%+gi)",
+                         creal(e01->x), cimag(e01->x),
+                         creal(e01->y), cimag(e01->y),
+                         creal(e01->z), cimag(e01->z));
         ds_ddscat_par_free_subset(ctxt->par, ctxt->components_allocated);
         return false;
     }

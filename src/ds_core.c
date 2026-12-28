@@ -394,7 +394,7 @@ bool ds_load_data(DsContext *detscat, DsError *err) {
      *   y' = world y projected perpendicular to the laser = e01
      *   z' = x' x y' = e02
      * The e01/e02 coefficients in the config refer to these axes. The DDSCAT
-     * runs must use e01 = (0,1,0); this is assumed here, not checked yet. */
+     * runs must use e01 = (0,1,0); checked when ddscat.par is loaded. */
     DsVec3 xprime, yprime, zprime;
     if (!ds_vec3_basis_from_dir(&xprime, &yprime, &zprime,
                            &detscat->cfg.light_source_direction,

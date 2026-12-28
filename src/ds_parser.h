@@ -126,6 +126,8 @@ typedef struct {
     size_t angles_parsed;
     size_t components_allocated;
     size_t scat_planes_parsed;
+    bool cmdfrm_found;
+    bool iorth_found;
 } DsParserParContext;
 
 typedef struct {

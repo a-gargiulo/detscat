@@ -15,6 +15,10 @@
 
 static void test_par_single_wavelength_and_radius(void);
 static void test_par_single_wavelength_many_orientations(void);
+static void test_par_all_data_accepted(void);
+static void test_par_cmdfrm_rejected(void);
+static void test_par_iorth_rejected(void);
+static void test_par_e01_rejected(void);
 static void test_fml_planes_aligned(void);
 static void test_fml_truncated_rejected(void);
 static void test_fml_extra_row_rejected(void);
@@ -33,6 +37,10 @@ int main(void) {
 
     DS_RUN(test_par_single_wavelength_and_radius);
     DS_RUN(test_par_single_wavelength_many_orientations);
+    DS_RUN(test_par_all_data_accepted);
+    DS_RUN(test_par_cmdfrm_rejected);
+    DS_RUN(test_par_iorth_rejected);
+    DS_RUN(test_par_e01_rejected);
     DS_RUN(test_fml_planes_aligned);
     DS_RUN(test_fml_truncated_rejected);
     DS_RUN(test_fml_extra_row_rejected);
@@ -92,6 +100,89 @@ static void test_par_single_wavelength_many_orientations(void) {
 
     ds_ddscat_par_free(&par);
     ds_error_destroy(&err);
+}
+
+static void test_par_all_data_accepted(void) {
+    const char *const paths[] = {
+        DS_TEST_DATA_DIR "test_sphere/ddscat.par",
+        DS_TEST_DATA_DIR "test_sphere_phi90/ddscat.par",
+        DS_TEST_DATA_DIR "test_spheroid_nth2/ddscat.par",
+        DS_TEST_DATA_DIR "test_spheroid_nth3/ddscat.par",
+    };
+    for (size_t i = 0; i < sizeof paths / sizeof paths[0]; ++i) {
+        DsError *err = ds_error_create();
+        DsDdscatParams par = {0};
+        bool ok = ds_ddscat_par_load(paths[i], &par, err);
+        DS_CHECK(ok);
+        if (!ok) fprintf(stderr, "  %s: %s\n", paths[i], ds_error_message(err));
+        ds_ddscat_par_free(&par);
+        ds_error_destroy(&err);
+    }
+}
+
+/* Load a copy of test_sphere's ddscat.par in which the line containing `key` is replaced by
+ * `replacement` (NULL = dropped). It must be rejected with `expected` in the message. */
+static void check_par_rejected(const char *key, const char *replacement,
+                               const char *expected) {
+    const char *path = DS_TEST_TMP_DIR "modified.par";
+    FILE *in = fopen(DS_TEST_DATA_DIR "test_sphere/ddscat.par", "r");
+    FILE *out = fopen(path, "w");
+    size_t n_changed = 0;
+    char line[512];
+    while (in && out && fgets(line, sizeof line, in)) {
+        if (!strstr(line, key)) {
+            fputs(line, out);
+        } else {
+            n_changed++;
+            if (replacement) fprintf(out, "%s\n", replacement);
+        }
+    }
+    DS_CHECK(n_changed == 1);
+    if (in) fclose(in);
+    if (out) fclose(out);
+
+    DsError *err = ds_error_create();
+    DsDdscatParams par = {0};
+    bool ok = ds_ddscat_par_load(path, &par, err);
+    DS_CHECK(!ok);
+    if (!ok && !strstr(ds_error_message(err), expected)) {
+        fprintf(stderr, "  message '%s' lacks '%s'\n", ds_error_message(err), expected);
+        ds_test_failures++;
+    }
+    ds_ddscat_par_free(&par);
+    ds_error_destroy(&err);
+}
+
+/* The comment names both frames, as in DDSCAT's own files: only the value counts. */
+static void test_par_cmdfrm_rejected(void) {
+    const char *comment_only = " = CMDFRM (LFRAME, TFRAME for Lab Frame or Target Frame)";
+    check_par_rejected("CMDFRM", "'TFRAME' = CMDFRM (LFRAME, TFRAME for Lab Frame or "
+                                 "Target Frame)", "but got 'TFRAME' at line 47");
+    check_par_rejected("CMDFRM", "'LFRAME_and_much_more_text' = CMDFRM", "must be 'LFRAME'");
+    check_par_rejected("CMDFRM", "'' = CMDFRM (LFRAME, TFRAME)", "Invalid CMDFRM format");
+    check_par_rejected("CMDFRM", comment_only, "Invalid CMDFRM format");
+    check_par_rejected("CMDFRM", NULL, "No CMDFRM line found");
+}
+
+static void test_par_iorth_rejected(void) {
+    check_par_rejected("IORTH", "1 = IORTH  (=1 to do only pol. state e01; =2 to also do "
+                                "orth. pol. state)", "IORTH must be 2, but got 1 at line 34");
+    check_par_rejected("IORTH", "-1 = IORTH", "but got -1");
+    check_par_rejected("IORTH", "= IORTH  (=1 to do only pol. state e01)",
+                       "Invalid IORTH format");
+    check_par_rejected("IORTH", NULL, "No IORTH line found");
+}
+
+static void test_par_e01_rejected(void) {
+    const char *key = "Polarization state";
+    check_par_rejected(key, "(0,0) (0.,0.) (1.,0.) = Polarization state e01 (k along x axis)",
+                       "must be (0, 1, 0), but got (0+0i, 0+0i, 1+0i)");
+    /* Circular, and a phase factor i: both change the meaning of the coefficients */
+    check_par_rejected(key, "(0,0) (1.,0.) (0.,1.) = Polarization state e01 (k along x axis)",
+                       "but got (0+0i, 1+0i, 0+1i)");
+    check_par_rejected(key, "(0,0) (0.,1.) (0.,0.) = Polarization state e01 (k along x axis)",
+                       "but got (0+0i, 0+1i, 0+0i)");
+    check_par_rejected(key, NULL, "but got (0+0i, 0+0i, 0+0i)");
 }
 
 
