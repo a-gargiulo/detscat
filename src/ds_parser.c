@@ -1290,15 +1290,20 @@ static bool ds_parser_parse_orientations_par(const char *line,
     double cos_thetmi = cos(ctx->theta_params.min * DS_PI / 180.0);
     double cos_thetmx = cos(ctx->theta_params.max * DS_PI / 180.0);
 
-    if (ctx->theta_params.n % 2 == 1) {
-        // odd
+    /* Theta is uniform in cos(theta), as in DDSCAT (orient.f90). */
+    if (ctx->theta_params.n == 1) {
+        // mean of both ends
+        double cos_theta = (cos_thetmi + cos_thetmx) / 2.0;
+        theta[0] = acos(cos_theta) * 180.0 / DS_PI;
+    } else if (ctx->theta_params.n % 2 == 1) {
+        // odd: n - 1 intervals, both ends included
         for (size_t i = 0; i < ctx->theta_params.n; i++) {
-            double frac = (double)i / (ctx->theta_params.max - 1);
+            double frac = (double)i / (ctx->theta_params.n - 1);
             double cos_theta = cos_thetmi + frac * (cos_thetmx - cos_thetmi);
             theta[i] = acos(cos_theta) * 180.0 / DS_PI;
         }
     } else {
-        // even 
+        // even: midpoints of n intervals
         for (size_t i = 0; i < ctx->theta_params.n; i++) {
             double frac = (i + 0.5) / ctx->theta_params.n;
             double cos_theta = cos_thetmi + frac * (cos_thetmx - cos_thetmi);

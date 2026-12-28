@@ -16,6 +16,8 @@
 static void test_par_single_wavelength_and_radius(void);
 static void test_par_single_wavelength_many_orientations(void);
 static void test_par_all_data_accepted(void);
+static void test_par_orientations_match_fml_headers(void);
+static void test_par_single_theta(void);
 static void test_par_cmdfrm_rejected(void);
 static void test_par_iorth_rejected(void);
 static void test_par_e01_rejected(void);
@@ -39,6 +41,8 @@ int main(void) {
     DS_RUN(test_par_single_wavelength_and_radius);
     DS_RUN(test_par_single_wavelength_many_orientations);
     DS_RUN(test_par_all_data_accepted);
+    DS_RUN(test_par_orientations_match_fml_headers);
+    DS_RUN(test_par_single_theta);
     DS_RUN(test_par_cmdfrm_rejected);
     DS_RUN(test_par_iorth_rejected);
     DS_RUN(test_par_e01_rejected);
@@ -122,11 +126,58 @@ static void test_par_all_data_accepted(void) {
     }
 }
 
-/* Load a copy of test_sphere's ddscat.par in which the line containing `key` is replaced by
- * `replacement` (NULL = dropped). It must be rejected with `expected` in the message. */
-static void check_par_rejected(const char *key, const char *replacement,
-                               const char *expected) {
-    const char *path = DS_TEST_TMP_DIR "modified.par";
+/* The angles DDSCAT wrote into an .fml header, in degrees with 3 decimals. */
+static bool read_fml_angles(const char *path, double *beta, double *theta, double *phi) {
+    FILE *in = fopen(path, "r");
+    int n_found = 0;
+    char line[512];
+    while (in && n_found < 3 && fgets(line, sizeof line, in)) {
+        n_found += sscanf(line, " BETA = %lf", beta) == 1;
+        n_found += sscanf(line, " THETA= %lf", theta) == 1;
+        n_found += sscanf(line, " PHI = %lf", phi) == 1;
+    }
+    if (in) fclose(in);
+    return n_found == 3;
+}
+
+/* The orientations computed from the ranges in ddscat.par, and their order, are the ones
+ * DDSCAT used. Even NTHETA (nth2): midpoints in cos(theta); odd (nth3): both ends included.
+ * Odd NTHETA used to be divided by THETMX - 1 (theta = 0, 8.6, 12.2 instead of 0, 60, 90). */
+static void test_par_orientations_match_fml_headers(void) {
+    const char *const dirs[] = {
+        DS_TEST_DATA_DIR "test_sphere/", DS_TEST_DATA_DIR "test_sphere_phi90/",
+        DS_TEST_DATA_DIR "test_spheroid_nth2/", DS_TEST_DATA_DIR "test_spheroid_nth3/"};
+    const size_t n_cases[] = {1, 1, 12, 18};
+    const double tol = 5.1e-4;  // the header has 3 decimals
+
+    for (size_t d = 0; d < sizeof dirs / sizeof dirs[0]; ++d) {
+        char path[512];
+        snprintf(path, sizeof path, "%sddscat.par", dirs[d]);
+        DsError *err = ds_error_create();
+        DsDdscatParams par = {0};
+        bool ok = ds_ddscat_par_load(path, &par, err);
+        DS_CHECK(ok);
+        DS_CHECK(par.n_cases == n_cases[d]);
+
+        for (size_t c = 0; ok && c < par.n_cases; ++c) {
+            const DsDdscatCase *id = &par.cases[c];
+            double beta = NAN, theta = NAN, phi = NAN;
+            snprintf(path, sizeof path, "%sw%03dr%03dk%03d.fml", dirs[d], id->w, id->r, id->k);
+            DS_CHECK(read_fml_angles(path, &beta, &theta, &phi));
+            int failures_before = ds_test_failures;
+            DS_CHECK_NEAR(id->orientation.beta, beta, tol);
+            DS_CHECK_NEAR(id->orientation.theta, theta, tol);
+            DS_CHECK_NEAR(id->orientation.phi, phi, tol);
+            if (ds_test_failures != failures_before) fprintf(stderr, "  in %s\n", path);
+        }
+        ds_ddscat_par_free(&par);
+        ds_error_destroy(&err);
+    }
+}
+
+/* Write a copy of test_sphere's ddscat.par in which the line containing `key` is replaced by
+ * `replacement` (NULL = dropped). */
+static void write_modified_par(const char *path, const char *key, const char *replacement) {
     FILE *in = fopen(DS_TEST_DATA_DIR "test_sphere/ddscat.par", "r");
     FILE *out = fopen(path, "w");
     size_t n_changed = 0;
@@ -142,6 +193,30 @@ static void check_par_rejected(const char *key, const char *replacement,
     DS_CHECK(n_changed == 1);
     if (in) fclose(in);
     if (out) fclose(out);
+}
+
+/* NTHETA = 1 with a range: the mean of the two cosines (DDSCAT, orient.f90), here
+ * cos(theta) = 0.5. There is no DDSCAT run of this case to compare with. */
+static void test_par_single_theta(void) {
+    const char *path = DS_TEST_TMP_DIR "single_theta.par";
+    write_modified_par(path, "NTHETA", "0. 90. 1 = THETMI, THETMX, NTHETA");
+
+    DsError *err = ds_error_create();
+    DsDdscatParams par = {0};
+    bool ok = ds_ddscat_par_load(path, &par, err);
+    DS_CHECK(ok);
+    DS_CHECK(par.n_cases == 1);
+    if (ok && par.n_cases == 1) DS_CHECK_NEAR(par.cases[0].orientation.theta, 60.0, 1e-11);
+    ds_ddscat_par_free(&par);
+    ds_error_destroy(&err);
+}
+
+/* A ddscat.par modified as in write_modified_par must be rejected with `expected` in the
+ * message. */
+static void check_par_rejected(const char *key, const char *replacement,
+                               const char *expected) {
+    const char *path = DS_TEST_TMP_DIR "modified.par";
+    write_modified_par(path, key, replacement);
 
     DsError *err = ds_error_create();
     DsDdscatParams par = {0};
