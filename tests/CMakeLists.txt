@@ -89,6 +89,22 @@ set_tests_properties(scene_header_mismatch_error PROPERTIES
     PASS_REGULAR_EXPRESSION
     "k000.fml': header has \\(BETA, THETA, PHI\\) = \\(0, 75.522, 0\\) deg, but ddscat.par gives \\(0, 41.4")
 
+# --- Nearest case: 18 cases share the wavelength 0.355 um and the particle asks for 0.3551 um.
+# The mean of 18 x 0.355 is not exactly 0.355, which used to give a wrong orientation. Only the
+# file of the right case (k007) exists, so any other choice fails. The tables are for 532 nm;
+# only the choice of the case is tested.
+set(DS_SINGLE_WL_DIR ${CMAKE_CURRENT_BINARY_DIR}/scenes/single_wavelength)
+set(DS_SPHEROID_DIR ${PROJECT_SOURCE_DIR}/tests/data/test_spheroid_nth3)
+configure_file(scenes/single_wavelength/scene.cfg ${DS_SINGLE_WL_DIR}/scene.cfg COPYONLY)
+configure_file(scenes/single_wavelength/particles.dat ${DS_SINGLE_WL_DIR}/particles.dat COPYONLY)
+configure_file(${DS_SPHEROID_DIR}/w000r000k007.fml ${DS_SINGLE_WL_DIR}/data/w000r000k007.fml COPYONLY)
+file(READ ${DS_SPHEROID_DIR}/ddscat.par DS_PAR_TEXT)
+string(REPLACE "0.532 0.532 1 'LIN'" "0.355 0.355 1 'LIN'" DS_PAR_TEXT "${DS_PAR_TEXT}")
+file(WRITE ${DS_SINGLE_WL_DIR}/data/ddscat.par "${DS_PAR_TEXT}")
+add_test(NAME scene_single_wavelength
+    COMMAND $<TARGET_FILE:detscat_cli> scene.cfg
+    WORKING_DIRECTORY ${DS_SINGLE_WL_DIR})
+
 # --- Scene tests: run detscat on tests/scenes/<name>, compare with tests/reference/ ---------
 # Optional: need Python 3 with NumPy (not needed to build detscat). Run from the repository
 # root because scene paths are relative to it; outputs go to the build tree.

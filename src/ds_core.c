@@ -203,8 +203,10 @@ static void ds_normalize_ddscat_case(const DsDdscatCase *c,
                         c->orientation.a2.x,
                         c->orientation.a2.y,
                         c->orientation.a2.z};
+    // A value shared by all cases is ignored. Its std is not always exactly 0: round-off in the
+    // mean leaves ~1e-16. Values are in um or components of unit vectors, so 1e-9 is safe.
     for(size_t i = 0; i < 8; ++i){
-        out[i] = (std[i] == 0.0) ? 0.0 : (coords[i] - mean[i]) / std[i];
+        out[i] = (std[i] < 1e-9) ? 0.0 : (coords[i] - mean[i]) / std[i];
     }
 }
 
