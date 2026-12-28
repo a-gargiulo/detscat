@@ -24,6 +24,7 @@ static void test_fml_truncated_rejected(void);
 static void test_fml_extra_row_rejected(void);
 static void test_fml_missing_row_rejected(void);
 static void test_fml_nonfinite_rejected(void);
+static void test_fml_optical_theorem(void);
 static void test_fmatrix_exact_at_nodes(void);
 static void test_fmatrix_linear_between_nodes(void);
 static void test_fmatrix_phi_wraps(void);
@@ -46,6 +47,7 @@ int main(void) {
     DS_RUN(test_fml_extra_row_rejected);
     DS_RUN(test_fml_missing_row_rejected);
     DS_RUN(test_fml_nonfinite_rejected);
+    DS_RUN(test_fml_optical_theorem);
     DS_RUN(test_fmatrix_exact_at_nodes);
     DS_RUN(test_fmatrix_linear_between_nodes);
     DS_RUN(test_fmatrix_phi_wraps);
@@ -320,6 +322,78 @@ static void check_fmatrix_equal(const DsCMat2 *a, const DsCMat2 *b, double tol) 
     DS_CHECK_CNEAR(a->f12, b->f12, tol);
     DS_CHECK_CNEAR(a->f21, b->f21, tol);
     DS_CHECK_CNEAR(a->f22, b->f22, tol);
+}
+
+/* Q_ext for both incident polarizations from a DDSCAT .sca file: the first number of the
+ * first "JO=1:" and "JO=2:" lines. */
+static bool read_sca_qext(const char *path, double qext[2]) {
+    FILE *in = fopen(path, "r");
+    bool found[2] = {false, false};
+    char line[512];
+    while (in && !(found[0] && found[1]) && fgets(line, sizeof line, in)) {
+        if (!found[0]) found[0] = sscanf(line, " JO=1: %lf", &qext[0]) == 1;
+        if (!found[1]) found[1] = sscanf(line, " JO=2: %lf", &qext[1]) == 1;
+    }
+    if (in) fclose(in);
+    return found[0] && found[1];
+}
+
+/* Optical theorem: 4 Im f(forward) / (k a)^2 = Q_ext, for every case, both polarizations and
+ * every phi plane. DDSCAT computes Q_ext separately, so this checks how the tables are read
+ * (rows, columns, polarizations) and the convention: no extra factor i, although the .fml
+ * header text has one (Eq. 5), and outgoing waves e^{+ikr}. */
+static void test_fml_optical_theorem(void) {
+    const char *const dirs[] = {
+        DS_TEST_DATA_DIR "test_sphere/", DS_TEST_DATA_DIR "test_sphere_phi90/",
+        DS_TEST_DATA_DIR "test_spheroid_nth2/", DS_TEST_DATA_DIR "test_spheroid_nth3/"};
+    const double pi = acos(-1.0);
+    size_t n_checked = 0;
+
+    for (size_t d = 0; d < sizeof dirs / sizeof dirs[0]; ++d) {
+        char path[512], par_path[512];
+        snprintf(par_path, sizeof par_path, "%sddscat.par", dirs[d]);
+        DsError *err = ds_error_create();
+        DsDdscatParams par = {0};
+        bool par_ok = ds_ddscat_par_load(par_path, &par, err);
+        DS_CHECK(par_ok);
+
+        for (size_t c = 0; par_ok && c < par.n_cases; ++c) {
+            const DsDdscatCase *id = &par.cases[c];
+            double ka = 2.0 * pi * id->radius / id->wavelength;
+            double qext[2] = {0.0, 0.0};
+
+            snprintf(path, sizeof path, "%sw%03dr%03dk%03d.sca", dirs[d], id->w, id->r, id->k);
+            bool sca_ok = read_sca_qext(path, qext);
+            DS_CHECK(sca_ok);
+            snprintf(path, sizeof path, "%sw%03dr%03dk%03d.fml", dirs[d], id->w, id->r, id->k);
+            DsDdscatFml *fml = load_fml(par_path, path);
+            DS_CHECK(fml != NULL);
+            if (!sca_ok || !fml) {
+                if (fml) ds_ddscat_fml_free(fml);
+                continue;
+            }
+
+            int failures_before = ds_test_failures;
+            for (size_t i = 0; i < fml->n_fmats; ++i) {
+                const DsDdscatFmatrix *fm = &fml->fmats[i];
+                DS_CHECK_NEAR(fm->theta[0], 0.0, 0.0);
+                /* Forward: from (theta_s, phi_s) back to the fixed axes (e01, e02) */
+                double cos_phi = cos(fm->phi * pi / 180.0);
+                double sin_phi = sin(fm->phi * pi / 180.0);
+                double complex f_e01 = cos_phi * fm->f11[0] - sin_phi * fm->f21[0];
+                double complex f_e02 = sin_phi * fm->f12[0] + cos_phi * fm->f22[0];
+                /* The .fml values have 4 significant digits */
+                DS_CHECK_NEAR(4.0 * cimag(f_e01) / (ka * ka), qext[0], 5e-4 * qext[0]);
+                DS_CHECK_NEAR(4.0 * cimag(f_e02) / (ka * ka), qext[1], 5e-4 * qext[1]);
+                n_checked++;
+            }
+            if (ds_test_failures != failures_before) fprintf(stderr, "  in %s\n", path);
+            ds_ddscat_fml_free(fml);
+        }
+        ds_ddscat_par_free(&par);
+        ds_error_destroy(&err);
+    }
+    DS_CHECK(n_checked > 0);
 }
 
 /* At a table node the result is the stored value, exactly. */
