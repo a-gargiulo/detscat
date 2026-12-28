@@ -9,7 +9,7 @@ Debug and Release builds on one machine.
   the behaviour of the code as of the latest physics fix. Every commit that is meant to change
   the results regenerates this set in the same commit and says why in the commit message, so
   the scene tests always pass and every change to them has a stated reason. It does **not**
-  mean "verified against an independent reference" (that is the Mie test, Phase 1 step 7).
+  mean "verified against an independent reference" (the aperture field is checked by the `eq11_*` and `mie_*` tests).
   Generated first after the `.fml` parser fix (rows of every plane after the first were shifted
   by one per plane), which changed the field by ~73 % of its maximum. Regenerated when the
   camera translation was removed from the aperture field: a constant 0.6 (V/m) less in its

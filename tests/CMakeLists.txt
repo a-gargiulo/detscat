@@ -130,12 +130,24 @@ if(Python3_Interpreter_FOUND AND NOT DS_NUMPY_MISSING)
 
     # Aperture field against an independent NumPy evaluation of Eq. (11). wide_cloud: particles
     # 5 mm off axis and in depth, where the far-field shortcut for the whole cloud is far off.
-    foreach(scene three_depths wide_cloud)
+    # oblique_polarized: camera at 50 deg from the beam, elliptical polarization, so that both
+    # incident polarizations and both scattered components matter.
+    foreach(scene three_depths wide_cloud oblique_polarized)
         add_test(NAME eq11_${scene}
             COMMAND ${Python3_EXECUTABLE} ${PROJECT_SOURCE_DIR}/scripts/eq11_test.py
                 --detscat $<TARGET_FILE:detscat_cli>
                 --scene tests/scenes/${scene}
                 --out ${CMAKE_CURRENT_BINARY_DIR}/scenes/eq11_${scene}
+            WORKING_DIRECTORY ${PROJECT_SOURCE_DIR})
+    endforeach()
+
+    # The same with Mie theory instead of the DDSCAT table: amplitude and phase.
+    foreach(scene wide_cloud oblique_polarized)
+        add_test(NAME mie_${scene}
+            COMMAND ${Python3_EXECUTABLE} ${PROJECT_SOURCE_DIR}/scripts/eq11_test.py --mie
+                --detscat $<TARGET_FILE:detscat_cli>
+                --scene tests/scenes/${scene}
+                --out ${CMAKE_CURRENT_BINARY_DIR}/scenes/mie_${scene}
             WORKING_DIRECTORY ${PROJECT_SOURCE_DIR})
     endforeach()
 

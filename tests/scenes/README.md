@@ -22,7 +22,9 @@ compared with the references of `off_axis`, because nothing may depend on the wo
 
 `wide_cloud` has particles up to 5 mm off axis and in depth. It has no references: `eq11_wide_cloud`
 compares the aperture field with an independent evaluation of Eq. (11) (`scripts/eq11_test.py`), as
-`eq11_three_depths` does for `three_depths`.
+`eq11_three_depths` does for `three_depths`. `oblique_polarized` has the same particles, seen from
+50° to the beam (φ = 35°) with elliptical polarization, so all four f_ml matter. For both scenes,
+`mie_<name>` compares amplitude and phase with Mie theory instead of the DDSCAT table.
 
 `out_of_table` is not compared with references: it uses `tests/data/test_sphere_phi90` (φ = 0°–88°)
 with the same camera, so part of the pupil (φ up to ≈ 92°) is outside the table, and the ctest test
