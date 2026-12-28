@@ -669,6 +669,8 @@ void ds_print_cfg(const DsContext *detscat) {
     // More doubles
     printf("        %-25s: %10.6f\n", "focal_length_mm",
            detscat->cfg.focal_length_mm);
+    printf("        %-25s: %10.6f\n", "focus_distance_m",
+           detscat->cfg.focus_distance_m);
     printf("        %-25s: %10.6f\n", "sensor_width_mm",
            detscat->cfg.sensor_width_mm);
     printf("        %-25s: %10.6f\n", "sensor_height_mm",
@@ -925,12 +927,16 @@ bool ds_simulation_run(DsContext *detscat, DsError *err) {
 
     double lam = detscat->cfg.wavelength_nm * DS_CONST_NM2M;
 
+    double z;
+    if (!ds_camera_image_distance(&z, detscat->cam.intrinsics.f, detscat->cfg.focus_distance_m)) {
+        DS_SET_ERROR(err, DS_ERR_INVALID_ARG,
+                          "focus_distance_m (%g m) must be finite and larger than "
+                          "focal_length_mm (%g mm), which must be positive",
+                          detscat->cfg.focus_distance_m, detscat->cfg.focal_length_mm);
+        return false;
+    }
 
-    double zcam = ds_vec3_norm(&detscat->cfg.camera_center_position_m);
-
-    // const double z = detscat->cam.intrinsics.f;
-    const double z = 1/((1/detscat->cam.intrinsics.f) - (1/zcam));
-    ds_log(DS_INFO, "Distance: %lf", z);
+    ds_log(DS_INFO, "Image distance: %g m", z);
 
     const double D_a = detscat->cam.intrinsics.f / detscat->cam.f_number;
 

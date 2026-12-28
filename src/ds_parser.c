@@ -370,6 +370,9 @@ static bool ds_parser_handle_key_cfg(const char *key, const char *value,
     } else if (strcmp(key, "focal_length_mm") == 0) {
         return ds_parser_parse_double_cfg(value, &cfg->focal_length_mm,
                                                parser, key);
+    } else if (strcmp(key, "focus_distance_m") == 0) {
+        return ds_parser_parse_double_cfg(value, &cfg->focus_distance_m,
+                                               parser, key);
     } else if (strcmp(key, "f_number") == 0) {
         return ds_parser_parse_double_cfg(value, &cfg->f_number,
                                                parser, key);

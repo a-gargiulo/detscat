@@ -27,6 +27,7 @@ typedef struct {
     DsVec3           camera_center_position_m;
     DsVec3           camera_direction;
     double         focal_length_mm;
+    double         focus_distance_m; // lens to sharp plane, along camera_direction
     double         f_number;
     double         sensor_width_mm;
     double         sensor_height_mm;

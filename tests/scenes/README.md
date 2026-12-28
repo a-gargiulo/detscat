@@ -4,7 +4,7 @@ Small scenes run by `ctest` (`scene_<name>` tests, via `scripts/scene_test.py`).
 `scene.cfg` and `particles.dat`; paths inside are relative to the repository root.
 
 Common setup: laser along +x (lab frame), camera 0.6 m from the origin on +z looking along −z
-(90° scattering at φ = 90°, inside the `test_sphere` table), f = 300 mm, f/8, aperture grid
+(90° scattering at φ = 90°, inside the `test_sphere` table), f = 300 mm, f/8, focus distance 0.6 m, aperture grid
 M = 101, FFT grid N = 256, `write_fields = true`. Particles: `tests/data/test_sphere`
 (a_eff 0.25 µm, 532 nm).
 
@@ -17,6 +17,9 @@ M = 101, FFT grid N = 256, `write_fields = true`. Particles: `tests/data/test_sp
 `no_light` is `three_depths` with zero pulse energy (only a `scene.cfg`). It has no references: the
 aperture field and the intensity must be exactly zero.
 
+`off_axis_shifted` is `off_axis` with camera and particles moved by (0.5, −0.25, 0.125) m. It is
+compared with the references of `off_axis`, because nothing may depend on the world origin.
+
 `out_of_table` is not compared with references: it uses `tests/data/test_sphere_phi90` (φ = 0°–88°)
 with the same camera, so part of the pupil (φ up to ≈ 92°) is outside the table, and the ctest test
 `scene_out_of_table_error` passes only if detscat stops with the range error.
@@ -26,8 +29,8 @@ along −y, parallel to the up vector: roll undefined) have only a `scene.cfg` a
 `single_on_axis`. Their tests `scene_<name>_error` pass only if detscat stops with an error naming
 the config key.
 
-The image distance in the current code comes from |camera position| (known issue 2), so the
-lab origin acts as the focus and the camera must be farther than f from it.
+`focus_too_close` (only a `scene.cfg`) has a focus distance below the focal length, so there is no
+real image: `scene_focus_too_close_error` passes only if detscat stops with an error.
 
 Run one by hand from the repository root:
 

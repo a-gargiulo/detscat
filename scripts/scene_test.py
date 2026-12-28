@@ -9,7 +9,7 @@ the repository root, so run this from there (ctest does). Outputs go to --out. W
 --update, aperture_field.npy and intensity.npy are compared with the references; with
 --update, the references are (re)written from this run.
 
-Tolerance: max|new - ref| <= RTOL * max|ref| per array. Same build and machine give
+Tolerance: max|new - ref| <= rtol * max|ref| per array (--rtol, default RTOL). Same build and machine give
 bit-identical results (also for any OMP_NUM_THREADS); RTOL only absorbs round-off from a
 different compiler, flags or FFTW build. Any physics or indexing change is many orders of
 magnitude larger.
@@ -37,6 +37,8 @@ def main() -> int:
     ap.add_argument("--update", action="store_true", help="rewrite the references")
     ap.add_argument("--expect-zero", action="store_true",
                     help="require exactly zero fields; no references")
+    ap.add_argument("--rtol", type=float, default=RTOL,
+                    help="relative tolerance (default %(default)g)")
     args = ap.parse_args()
     if args.expect_zero == (args.ref is not None):
         ap.error("give either --ref or --expect-zero")
@@ -78,9 +80,9 @@ def main() -> int:
         scale = np.abs(ref).max()
         err = np.abs(new - ref).max()
         rel = err / scale if scale > 0 else err
-        status = "PASS" if rel <= RTOL else "FAIL"
+        status = "PASS" if rel <= args.rtol else "FAIL"
         ok &= status == "PASS"
-        print(f"{status} {name}: max|diff|/max|ref| = {rel:.3e} (tol {RTOL:g})")
+        print(f"{status} {name}: max|diff|/max|ref| = {rel:.3e} (tol {args.rtol:g})")
     return 0 if ok else 1
 
 

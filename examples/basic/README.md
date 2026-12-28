@@ -2,8 +2,8 @@
 
 Five spheres (radius 0.5 µm, wavelength 532 nm) a few millimetres apart,
 illuminated by a plane wave along lab direction (1, 0, -1) and imaged by a
-camera at (-0.212, 0, -0.212) m looking along (1, 0, 1), with f = 300 mm and
-f/8. All settings and the lab-frame conventions are described in the comments
+camera at (-0.4243, 0, -0.4243) m looking along (1, 0, 1), focused at 0.6 m (the
+lab origin), with f = 300 mm and f/8. All settings and the lab-frame conventions are described in the comments
 of `detscat.cfg`.
 
 ## Files
@@ -35,9 +35,6 @@ The image is written to `build/test.pgm`.
 
 Since lookups outside the DDSCAT tables became errors (Phase 1), this example
 stops with "outside its DDSCAT table": the camera sees the cloud at
-φ ≈ −86° (= 274°), while `data/spheres` covers only φ = 0°–90°. Before, the
-amplitudes there were extrapolated from the φ = 0° and 2° planes. The image was
-not meaningful anyway: the image distance comes from |camera position| < f
-(−481 m, known issue 2). Phase 1 steps 1.4 (explicit focus distance) and
-1.5/2.2 (DDSCAT data covering the camera direction) give the example valid
-inputs again.
+φ ≈ −90° (= 270°), while `data/spheres` covers only φ = 0°–90°. Before, the
+amplitudes there were extrapolated from the φ = 0° and 2° planes. It needs
+DDSCAT data that cover the camera direction (steps 1.5/2.2).

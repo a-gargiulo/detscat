@@ -11,6 +11,7 @@
 
 #include <assert.h>
 #include <stdbool.h>
+#include <math.h>
 #include <stdlib.h>
 #include <stdio.h>
 
@@ -128,4 +129,17 @@ void ds_camera_free(DsCamera *cam) {
 int ds_camera_get_pixel_index(int u, int v, const DsImage* img) {
     // Row-major
     return v * img->width + u;
+}
+
+bool ds_camera_image_distance(double *out, double f, double focus_distance) {
+    assert(out);
+    if (!(isfinite(f) && isfinite(focus_distance)) ||
+        (f <= 0.0) ||
+        (focus_distance <= f)) {
+        return false;
+    }
+
+    *out = f * focus_distance / (focus_distance - f);
+
+    return true;
 }

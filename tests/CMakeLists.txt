@@ -18,6 +18,14 @@ target_compile_options(test_transform PRIVATE ${DS_WARNING_FLAGS})
 
 add_test(NAME transform COMMAND test_transform)
 
+add_executable(test_camera test_camera.c)
+
+target_link_libraries(test_camera PRIVATE detscat::detscat m)
+target_include_directories(test_camera PRIVATE ${PROJECT_SOURCE_DIR}/src)
+target_compile_options(test_camera PRIVATE ${DS_WARNING_FLAGS})
+
+add_test(NAME camera COMMAND test_camera)
+
 add_executable(test_ddscat test_ddscat.c)
 
 target_link_libraries(test_ddscat PRIVATE detscat::detscat m)
@@ -58,6 +66,15 @@ add_test(NAME scene_camera_parallel_up_error
 set_tests_properties(scene_camera_parallel_up_error PROPERTIES
     PASS_REGULAR_EXPRESSION "camera_direction=\\(0, -1, 0\\) is zero, non-finite, or within")
 
+# --- Error path: focus distance not larger than the focal length (no real image).
+file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/scenes/focus_too_close)
+add_test(NAME scene_focus_too_close_error
+    COMMAND $<TARGET_FILE:detscat_cli> -o ${CMAKE_CURRENT_BINARY_DIR}/scenes/focus_too_close
+            tests/scenes/focus_too_close/scene.cfg
+    WORKING_DIRECTORY ${PROJECT_SOURCE_DIR})
+set_tests_properties(scene_focus_too_close_error PROPERTIES
+    PASS_REGULAR_EXPRESSION "focus_distance_m \\(0.2998 m\\) must be finite and larger than")
+
 # --- Scene tests: run detscat on tests/scenes/<name>, compare with tests/reference/ ---------
 # Optional: need Python 3 with NumPy (not needed to build detscat). Run from the repository
 # root because scene paths are relative to it; outputs go to the build tree.
@@ -80,6 +97,17 @@ if(Python3_Interpreter_FOUND AND NOT DS_NUMPY_MISSING)
                 --out ${CMAKE_CURRENT_BINARY_DIR}/scenes/${scene}
             WORKING_DIRECTORY ${PROJECT_SOURCE_DIR})
     endforeach()
+
+    # off_axis moved away from the world origin: compared with the references of off_axis.
+    # Looser tolerance: round-off of positions near 1 m times k = 1.2e7 rad/m.
+    add_test(NAME scene_off_axis_shifted
+        COMMAND ${Python3_EXECUTABLE} ${PROJECT_SOURCE_DIR}/scripts/scene_test.py
+            --detscat $<TARGET_FILE:detscat_cli>
+            --scene tests/scenes/off_axis_shifted
+            --ref tests/reference/${DS_SCENE_REFERENCE_SET}/off_axis
+            --rtol 1e-7
+            --out ${CMAKE_CURRENT_BINARY_DIR}/scenes/off_axis_shifted
+        WORKING_DIRECTORY ${PROJECT_SOURCE_DIR})
 
     # No laser light: nothing but the scattered field may end up in the outputs.
     add_test(NAME scene_no_light
