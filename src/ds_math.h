@@ -91,6 +91,7 @@ void ds_cvec3_add(DsCVec3 *out, const DsCVec3 *a, const DsCVec3 *b);
 void ds_cvec3_sub(DsCVec3 *out, const DsCVec3 *a, const DsCVec3 *b);
 void ds_cvec3_conj(DsCVec3 *out, const DsCVec3 *v);
 void ds_cvec3_normalize(DsCVec3 *out, const DsCVec3 *v);
+void ds_cvec3_scale(DsCVec3 *out, const DsCVec3 *v, double complex s);
 
 // DsMat3
 void ds_mat3_transpose(DsMat3 *transpose, const DsMat3 *m);

@@ -939,7 +939,18 @@ static bool save_pgm(const char* filename, double* intensity, int N_x,
     return fclose(f) == 0;
 }
 
+/* Field components along (theta_hat, phi_hat) to x, y, z. Angles in radians. */
+static void ds_scattered_to_cartesian(DsCVec3 *out, const DsCVec2 *E, double theta,
+                                      double phi) {
+    double st = sin(theta);
+    double ct = cos(theta);
+    double sp = sin(phi);
+    double cp = cos(phi);
 
+    out->x = E->x * -st;
+    out->y = E->x * (ct * cp) + E->y * -sp;
+    out->z = E->x * (ct * sp) + E->y * cp;
+}
 
 bool ds_simulation_run(DsContext *detscat, DsError *err) {
     assert(detscat);
@@ -1084,8 +1095,11 @@ bool ds_simulation_run(DsContext *detscat, DsError *err) {
          * near forward and backward scattering */
         double theta = atan2(hypot(k_s.y, k_s.z), k_s.x) * 180.0 / DS_PI;
 
+        double theta_rad = theta * DS_PI / 180.0;
+        double phi_rad = phi * DS_PI / 180.0;
+
         // Sum over particles 
-        DsCVec2 E_s = {0};
+        DsCVec3 E_s = {0};
         for (size_t j = 0; j < detscat->prt.n_particles; ++j) {
             DsVec3 r_particle = detscat->prt.particles[j].position;
             
@@ -1114,28 +1128,22 @@ bool ds_simulation_run(DsContext *detscat, DsError *err) {
             ds_cmat2_mul_cvec2(&fp, &fmatrix, &p_hat);
             ds_cvec2_scale(&fp, &fp, exp_rel_phase);
             ds_cvec2_scale(&fp, &fp, E0);
-            ds_cvec2_add(&E_s, &E_s, &fp);
+
+            // theta_hat and phi_hat depend on the direction: add the fields in x, y, z
+            DsCVec3 fp_cart;
+            ds_scattered_to_cartesian(&fp_cart, &fp, theta_rad, phi_rad);
+            ds_cvec3_add(&E_s, &E_s, &fp_cart);
         }
 
         double r = ds_vec3_norm(&r_aperture);
         double glob_phase = ds_vec3_dot(&k_s, &r_aperture);
         double complex exp_glob_phase = cexp(CMPLX(0.0, glob_phase));
-        ds_cvec2_scale(&E_s, &E_s, exp_glob_phase);
-        ds_cvec2_scale(&E_s, &E_s, 1 / (k * r));
+        ds_cvec3_scale(&E_s, &E_s, exp_glob_phase);
+        ds_cvec3_scale(&E_s, &E_s, 1 / (k * r));
 
         // Rotate to camera frame (a field is only rotated, never translated)
-        double theta_rad = theta * DS_PI / 180.0;
-        double phi_rad = phi * DS_PI / 180.0;
-
-        double complex wE_s_x = E_s.x * -sin(theta_rad);
-        double complex wE_s_y = E_s.x * (cos(theta_rad) * cos(phi_rad)) +
-                                E_s.y * -sin(phi_rad);
-        double complex wE_s_z = E_s.x * (cos(theta_rad) * sin(phi_rad)) +
-                                E_s.y * cos(phi_rad);
-        DsCVec3 wE_s = {wE_s_x, wE_s_y, wE_s_z};
-
         DsCVec3 cE_s;
-        ds_transform_cvec(&cE_s, &detscat->cam.extrinsics, &wE_s);
+        ds_transform_cvec(&cE_s, &detscat->cam.extrinsics, &E_s);
 
         // Populate aperture fields 
         double complex E[3] = {cE_s.x, cE_s.y, cE_s.z};

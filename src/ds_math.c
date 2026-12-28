@@ -264,6 +264,12 @@ void ds_cvec3_normalize(DsCVec3 *out, const DsCVec3 *v) {
     *out = (DsCVec3){v->x / norm, v->y / norm, v->z / norm};
 }
 
+void ds_cvec3_scale(DsCVec3 *out, const DsCVec3 *v, double complex s) {
+    assert(out && v);
+
+    *out = (DsCVec3){s * v->x, s * v->y, s * v->z};
+}
+
 // =============================================================================
 // COMPLEX VEC2
 // =============================================================================
