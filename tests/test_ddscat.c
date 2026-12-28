@@ -26,6 +26,8 @@ static void test_fml_truncated_rejected(void);
 static void test_fml_extra_row_rejected(void);
 static void test_fml_missing_row_rejected(void);
 static void test_fml_nonfinite_rejected(void);
+static void test_fml_header_angles(void);
+static void test_fml_missing_angle_rejected(void);
 static void test_fml_optical_theorem(void);
 static void test_fmatrix_exact_at_nodes(void);
 static void test_fmatrix_linear_between_nodes(void);
@@ -51,6 +53,8 @@ int main(void) {
     DS_RUN(test_fml_extra_row_rejected);
     DS_RUN(test_fml_missing_row_rejected);
     DS_RUN(test_fml_nonfinite_rejected);
+    DS_RUN(test_fml_header_angles);
+    DS_RUN(test_fml_missing_angle_rejected);
     DS_RUN(test_fml_optical_theorem);
     DS_RUN(test_fmatrix_exact_at_nodes);
     DS_RUN(test_fmatrix_linear_between_nodes);
@@ -387,6 +391,34 @@ static void test_fml_nonfinite_rejected(void) {
     DsDdscatFml *fml = load_test_sphere_fml(path);
     DS_CHECK(fml == NULL);
     if (fml) ds_ddscat_fml_free(fml);
+}
+
+/* The orientation in the .fml header is stored with the table. k009: three different angles. */
+static void test_fml_header_angles(void) {
+    DsDdscatFml *fml = load_fml(DS_TEST_DATA_DIR "test_spheroid_nth2/ddscat.par",
+                                DS_TEST_DATA_DIR "test_spheroid_nth2/w000r000k009.fml");
+    DS_CHECK(fml != NULL);
+    if (!fml) return;
+    DS_CHECK_NEAR(fml->beta, 60.0, 0.0);
+    DS_CHECK_NEAR(fml->theta, 75.522, 0.0);
+    DS_CHECK_NEAR(fml->phi, 90.0, 0.0);
+    ds_ddscat_fml_free(fml);
+}
+
+/* Header lines 22, 23, 24 are BETA, THETA, PHI: all three are needed. */
+static void test_fml_missing_angle_rejected(void) {
+    const char *path = DS_TEST_TMP_DIR "fml_missing_angle.fml";
+    for (size_t line = 22; line <= 24; ++line) {
+        DS_CHECK(write_modified_fml(path, line, NULL, false, false));
+        DsError *err = ds_error_create();
+        DsDdscatParams par = {0};
+        DsDdscatFml fml = {0};
+        DS_CHECK(ds_ddscat_par_load(TEST_SPHERE_DIR "ddscat.par", &par, err));
+        DS_CHECK(!ds_ddscat_fml_load(path, &fml, &par, err));
+        DS_CHECK(strstr(ds_error_message(err), "BETA, THETA, or PHI") != NULL);
+        ds_ddscat_par_free(&par);
+        ds_error_destroy(&err);
+    }
 }
 
 

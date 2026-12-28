@@ -1551,6 +1551,11 @@ static bool ds_parser_initial_fml(DsParserFmlContext *ctx,
             "Number of scattering planes must be larger than zero");
         return false;
     }
+
+    ctx->fml->beta = NAN;
+    ctx->fml->theta = NAN;
+    ctx->fml->phi = NAN;
+
     ctx->state = DS_FML_STATE_FIND_HEADER;
     return true;
 }
@@ -1567,9 +1572,18 @@ static bool ds_parser_find_header_fml(const char *line,
         return false;
     }
 
+    sscanf(line, " BETA = %lf", &ctx->fml->beta);
+    sscanf(line, " THETA = %lf", &ctx->fml->theta);
+    sscanf(line, " PHI = %lf", &ctx->fml->phi);
+
     // Column header written by DDSCAT's writefml.f90 (format 9050):
     // " theta   phi  Re(f_11)   Im(f_11) ..."
     if (strncmp(line, "theta", 5) == 0 && strstr(line, "Re(f_11)")) {
+        if (isnan(ctx->fml->beta) || isnan(ctx->fml->theta) || isnan(ctx->fml->phi)) {
+            DS_PARSER_SET_ERROR(parser, DS_PARSER_ERR_FORMAT,
+                                "Orientation angles BETA, THETA, or PHI are missing");
+            return false;
+        }
         ctx->data_header_found = true;
         ctx->state = DS_FML_STATE_ALLOC_FMATS;
     }

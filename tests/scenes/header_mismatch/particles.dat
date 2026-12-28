@@ -1,0 +1,12 @@
+$(StartTypes)
+# Number of particle types
+1
+spheroid      data/
+$(EndTypes)
+$(StartParticles)
+# Number of particles
+1
+# Type  wavelength [nm]  eff. radius [um]  (a1_x a1_y a1_z)  (a2_x a2_y a2_z)  (x y z)[um]
+# Orientation of case k000 of test_spheroid_nth2: beta 0, theta 41.41, phi 0 deg
+spheroid  532.0  0.25  0.75  0.661438  0.0  -0.661438  0.75  0.0     0.0     0.0     0.0
+$(EndParticles)

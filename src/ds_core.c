@@ -578,7 +578,26 @@ bool ds_load_data(DsContext *detscat, DsError *err) {
                 ds_str_free(&fml_file_path);
                 goto cleanup_ddscat;
             }
-            
+
+            // The file must have the orientation of the selected case (header: 3 decimals).
+            const DsDdscatOrientation *selected_orientation =
+                &detscat->ddscat.pars[idx].cases[nearest_idx].orientation;
+            if (!(fabs(new_fml->beta - selected_orientation->beta) <= 1e-3) ||
+                !(fabs(new_fml->theta - selected_orientation->theta) <= 1e-3) ||
+                !(fabs(new_fml->phi - selected_orientation->phi) <= 1e-3)) {
+                DS_SET_ERROR(err, DS_ERR_PARSE,
+                             "'%s': header has (BETA, THETA, PHI) = (%g, %g, %g) deg, "
+                             "but ddscat.par gives (%g, %g, %g)",
+                             fml_file_path.data,
+                             new_fml->beta, new_fml->theta, new_fml->phi,
+                             selected_orientation->beta,
+                             selected_orientation->theta,
+                             selected_orientation->phi);
+                ds_ddscat_fml_free(new_fml);  // also frees new_fml itself
+                ds_str_free(&fml_file_path);
+                goto cleanup_ddscat;
+            }
+
             // sort fmls by azimuthal plane phi
             qsort(new_fml->fmats, new_fml->n_fmats, sizeof(*new_fml->fmats), cmp_phi);
 

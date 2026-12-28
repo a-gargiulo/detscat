@@ -32,6 +32,11 @@ the config key.
 `focus_too_close` (only a `scene.cfg`) has a focus distance below the focal length, so there is no
 real image: `scene_focus_too_close_error` passes only if detscat stops with an error.
 
+`header_mismatch` uses a data folder that ctest assembles in the build tree, in which the `.fml` file
+of one spheroid orientation has the name of another. `scene_header_mismatch_error` passes only if
+detscat stops because the file header disagrees with `ddscat.par`. It cannot be run from the
+repository root.
+
 Run one by hand from the repository root:
 
     build/detscat -o /tmp/out tests/scenes/three_depths/scene.cfg

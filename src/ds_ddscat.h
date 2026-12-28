@@ -64,6 +64,7 @@ typedef struct {
     size_t refcount;  // for safe freeing after caching
     DsDdscatFmatrix *fmats;
     size_t n_fmats;
+    double beta, theta, phi;  // particle orientation from the file header, degrees
 } DsDdscatFml;
 
 typedef struct {

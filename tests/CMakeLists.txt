@@ -75,6 +75,20 @@ add_test(NAME scene_focus_too_close_error
 set_tests_properties(scene_focus_too_close_error PROPERTIES
     PASS_REGULAR_EXPRESSION "focus_distance_m \\(0.2998 m\\) must be finite and larger than")
 
+# --- Error path: k000.fml is really the file of case k006 (theta 75.522 instead of 41.410).
+set(DS_MISMATCH_DIR ${CMAKE_CURRENT_BINARY_DIR}/scenes/header_mismatch)
+set(DS_SPHEROID_DIR ${PROJECT_SOURCE_DIR}/tests/data/test_spheroid_nth2)
+configure_file(scenes/header_mismatch/scene.cfg ${DS_MISMATCH_DIR}/scene.cfg COPYONLY)
+configure_file(scenes/header_mismatch/particles.dat ${DS_MISMATCH_DIR}/particles.dat COPYONLY)
+configure_file(${DS_SPHEROID_DIR}/ddscat.par ${DS_MISMATCH_DIR}/data/ddscat.par COPYONLY)
+configure_file(${DS_SPHEROID_DIR}/w000r000k006.fml ${DS_MISMATCH_DIR}/data/w000r000k000.fml COPYONLY)
+add_test(NAME scene_header_mismatch_error
+    COMMAND $<TARGET_FILE:detscat_cli> scene.cfg
+    WORKING_DIRECTORY ${DS_MISMATCH_DIR})
+set_tests_properties(scene_header_mismatch_error PROPERTIES
+    PASS_REGULAR_EXPRESSION
+    "k000.fml': header has \\(BETA, THETA, PHI\\) = \\(0, 75.522, 0\\) deg, but ddscat.par gives \\(0, 41.4")
+
 # --- Scene tests: run detscat on tests/scenes/<name>, compare with tests/reference/ ---------
 # Optional: need Python 3 with NumPy (not needed to build detscat). Run from the repository
 # root because scene paths are relative to it; outputs go to the build tree.
