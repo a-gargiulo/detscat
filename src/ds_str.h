@@ -1,6 +1,8 @@
 #ifndef DS_STR_H
 #define DS_STR_H
 
+#include "ds_base.h"
+
 #include <assert.h>
 #include <stdbool.h>
 #include <stddef.h>
@@ -20,7 +22,7 @@ char *ds_str_raw_strdup(const char *s);
 int ds_str_raw_strcasecmp(const char *s1, const char *s2);
 
 bool ds_str_init(DsStr *s);
-bool ds_str_init_fmt(DsStr *s, const char *fmt, ...);
+bool ds_str_init_fmt(DsStr *s, const char *fmt, ...) DS_PRINTF_FORMAT(2, 3);
 void ds_str_free(DsStr *s);
 bool ds_str_reserve(DsStr *s, size_t needed_cap);
 bool ds_str_set(DsStr *s, const char *src);

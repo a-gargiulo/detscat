@@ -52,4 +52,18 @@ _Static_assert(sizeof(void *) >= 8, "detscat requires a 64-bit platform");
  */
 #define DS_PI 3.14159265358979323846
 
+/**
+ * @brief Let the compiler check the arguments of a printf-like function.
+ *
+ * Put it after the declaration: `fmt_idx` is the position of the format string,
+ * `arg_idx` that of the first value (both counted from 1). GCC and Clang then warn
+ * about missing values and wrong types, as for `printf`. No effect elsewhere.
+ */
+#if defined(__GNUC__)
+#define DS_PRINTF_FORMAT(fmt_idx, arg_idx) \
+    __attribute__((format(printf, fmt_idx, arg_idx)))
+#else
+#define DS_PRINTF_FORMAT(fmt_idx, arg_idx)
+#endif
+
 #endif  // DS_BASE_H

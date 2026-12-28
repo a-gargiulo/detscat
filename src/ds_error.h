@@ -3,6 +3,7 @@
 
 
 #include "detscat.h"
+#include "ds_base.h"
 
 
 struct DsError {
@@ -15,7 +16,8 @@ struct DsError {
 
 
 void ds_error_set(DsError *err, const char *src, const char *func,
-                  int lineno, DsStatus status, const char *fmt, ...);
+                  int lineno, DsStatus status, const char *fmt, ...)
+    DS_PRINTF_FORMAT(6, 7);
 
 /* DS_SET_ERROR(err, status, fmt, args...): the format string is the first variadic argument,
  * so a message without arguments is valid ISO C (no GNU ##__VA_ARGS__ needed). */
