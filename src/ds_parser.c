@@ -1027,7 +1027,7 @@ static bool ds_parser_parse_sampling_params_par(
 
     int match;
     if (parse_method) {
-        match = sscanf(line, " %lf %lf %zu '%8[^']' ",
+        match = sscanf(line, " %lf %lf %zu '%7[^']' ",
                        &params->min,
                        &params->max,
                        &params->n,

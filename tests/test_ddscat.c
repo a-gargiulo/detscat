@@ -21,6 +21,7 @@ static void test_par_single_theta(void);
 static void test_par_cmdfrm_rejected(void);
 static void test_par_iorth_rejected(void);
 static void test_par_e01_rejected(void);
+static void test_par_long_method_rejected(void);
 static void test_fml_planes_aligned(void);
 static void test_fml_truncated_rejected(void);
 static void test_fml_extra_row_rejected(void);
@@ -48,6 +49,7 @@ int main(void) {
     DS_RUN(test_par_cmdfrm_rejected);
     DS_RUN(test_par_iorth_rejected);
     DS_RUN(test_par_e01_rejected);
+    DS_RUN(test_par_long_method_rejected);
     DS_RUN(test_fml_planes_aligned);
     DS_RUN(test_fml_truncated_rejected);
     DS_RUN(test_fml_extra_row_rejected);
@@ -264,6 +266,12 @@ static void test_par_e01_rejected(void) {
     check_par_rejected(key, "(0,0) (0.,1.) (0.,0.) = Polarization state e01 (k along x axis)",
                        "but got (0+0i, 0+1i, 0+0i)");
     check_par_rejected(key, NULL, "but got (0+0i, 0+0i, 0+0i)");
+}
+
+/* Only 7 characters and the final '\0' fit into `method`; 8 used to overflow it by one. */
+static void test_par_long_method_rejected(void) {
+    check_par_rejected("= wavelengths", "0.532 0.532 1 'LINEAR_LONG' = wavelengths",
+                       "method 'LINEAR_'");
 }
 
 
