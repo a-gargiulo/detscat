@@ -1086,25 +1086,24 @@ bool ds_simulation_run(DsContext *detscat, DsError *err) {
         ds_transform_point_inv(&r_aperture, &detscat->cam.extrinsics,
                                &(DsVec3){XI[i], ETA[i], 0.0});
 
-        DsVec3 k_s;
-        ds_vec3_normalize(&k_s, &r_aperture);
-        ds_vec3_scale(&k_s, &k_s, k);
-
-        double phi = atan2(k_s.z, k_s.y) * 180.0 / DS_PI;
-        /* atan2 instead of acos(k_s.x / k): no NaN from round-off, accurate
-         * near forward and backward scattering */
-        double theta = atan2(hypot(k_s.y, k_s.z), k_s.x) * 180.0 / DS_PI;
-
-        double theta_rad = theta * DS_PI / 180.0;
-        double phi_rad = phi * DS_PI / 180.0;
-
-        // Sum over particles 
+        /* Eq. (11): sum over particles, each with its own distance rho and direction */
         DsCVec3 E_s = {0};
         for (size_t j = 0; j < detscat->prt.n_particles; ++j) {
             DsVec3 r_particle = detscat->prt.particles[j].position;
-            
+
+            DsVec3 rho_vec;
+            ds_vec3_sub(&rho_vec, &r_aperture, &r_particle);
+            double rho = ds_vec3_norm(&rho_vec);
+
+            /* atan2 instead of acos(rho_vec.x / rho): no NaN from round-off, accurate
+             * near forward and backward scattering */
+            double phi = atan2(rho_vec.z, rho_vec.y);
+            double theta = atan2(hypot(rho_vec.y, rho_vec.z), rho_vec.x);
+            double phi_deg = phi * 180.0 / DS_PI;
+            double theta_deg = theta * 180.0 / DS_PI;
+
             DsCMat2 fmatrix;
-            if (!ds_ddscat_get_fmatrix(detscat->ddscat.fmls[j], phi, theta,
+            if (!ds_ddscat_get_fmatrix(detscat->ddscat.fmls[j], phi_deg, theta_deg,
                                        &fmatrix)) {
                 #pragma omp critical(ds_lookup_error)
                 {
@@ -1113,33 +1112,27 @@ bool ds_simulation_run(DsContext *detscat, DsError *err) {
                         lookup_failed = true;
                         fail_i = i;
                         fail_j = j;
-                        fail_theta = theta;
-                        fail_phi = phi;
+                        fail_theta = theta_deg;
+                        fail_phi = phi_deg;
                     }
                 }
                 continue;  // the run fails after the loop
             }
 
-            double rel_phase = ds_vec3_dot(&k_i, &r_particle) - 
-                               ds_vec3_dot(&k_s, &r_particle);
-            double complex exp_rel_phase = cexp(CMPLX(0.0, rel_phase));
+            // Laser to particle, then particle to aperture point
+            double phase = ds_vec3_dot(&k_i, &r_particle) + k * rho;
+            double complex exp_phase = cexp(CMPLX(0.0, phase));
 
             DsCVec2 fp;
             ds_cmat2_mul_cvec2(&fp, &fmatrix, &p_hat);
-            ds_cvec2_scale(&fp, &fp, exp_rel_phase);
-            ds_cvec2_scale(&fp, &fp, E0);
+            ds_cvec2_scale(&fp, &fp, exp_phase);
+            ds_cvec2_scale(&fp, &fp, E0 / (k * rho));
 
             // theta_hat and phi_hat depend on the direction: add the fields in x, y, z
             DsCVec3 fp_cart;
-            ds_scattered_to_cartesian(&fp_cart, &fp, theta_rad, phi_rad);
+            ds_scattered_to_cartesian(&fp_cart, &fp, theta, phi);
             ds_cvec3_add(&E_s, &E_s, &fp_cart);
         }
-
-        double r = ds_vec3_norm(&r_aperture);
-        double glob_phase = ds_vec3_dot(&k_s, &r_aperture);
-        double complex exp_glob_phase = cexp(CMPLX(0.0, glob_phase));
-        ds_cvec3_scale(&E_s, &E_s, exp_glob_phase);
-        ds_cvec3_scale(&E_s, &E_s, 1 / (k * r));
 
         // Rotate to camera frame (a field is only rotated, never translated)
         DsCVec3 cE_s;

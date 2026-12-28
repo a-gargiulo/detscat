@@ -13,7 +13,9 @@ Debug and Release builds on one machine.
   Generated first after the `.fml` parser fix (rows of every plane after the first were shifted
   by one per plane), which changed the field by ~73 % of its maximum. Regenerated when the
   camera translation was removed from the aperture field: a constant 0.6 (V/m) less in its
-  camera-z component, nothing else.
+  camera-z component, nothing else. Regenerated when Eq. (11) replaced the far-field shortcut
+  for the whole cloud: every particle has its own distance and direction (field up to 72 %,
+  intensity up to 1 % different; `single_on_axis` only by round-off).
 - `before_fixes/`: the behaviour before any Phase 1 fix, kept for comparison until the end of
   Phase 1, then deleted. Computed with the misaligned `.fml` tables, so it was never correct.
 

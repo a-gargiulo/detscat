@@ -128,6 +128,17 @@ if(Python3_Interpreter_FOUND AND NOT DS_NUMPY_MISSING)
             WORKING_DIRECTORY ${PROJECT_SOURCE_DIR})
     endforeach()
 
+    # Aperture field against an independent NumPy evaluation of Eq. (11). wide_cloud: particles
+    # 5 mm off axis and in depth, where the far-field shortcut for the whole cloud is far off.
+    foreach(scene three_depths wide_cloud)
+        add_test(NAME eq11_${scene}
+            COMMAND ${Python3_EXECUTABLE} ${PROJECT_SOURCE_DIR}/scripts/eq11_test.py
+                --detscat $<TARGET_FILE:detscat_cli>
+                --scene tests/scenes/${scene}
+                --out ${CMAKE_CURRENT_BINARY_DIR}/scenes/eq11_${scene}
+            WORKING_DIRECTORY ${PROJECT_SOURCE_DIR})
+    endforeach()
+
     # off_axis moved away from the world origin: compared with the references of off_axis.
     # Looser tolerance: round-off of positions near 1 m times k = 1.2e7 rad/m.
     add_test(NAME scene_off_axis_shifted
