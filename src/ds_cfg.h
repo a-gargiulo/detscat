@@ -44,7 +44,7 @@ typedef struct {
 } DsConfig;
 
 #define DS_CFG_APERTURE_GRID_SIZE_DEFAULT 501
-#define DS_CFG_FFT_GRID_SIZE_DEFAULT 2001
+#define DS_CFG_FFT_GRID_SIZE_DEFAULT 2000
 
 bool ds_cfg_init(DsConfig *cfg, DsError *err);
 void ds_cfg_free(DsConfig *cfg);
