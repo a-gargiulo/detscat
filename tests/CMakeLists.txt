@@ -137,6 +137,22 @@ add_test(NAME scene_behind_lens_error
 set_tests_properties(scene_behind_lens_error PROPERTIES
     PASS_REGULAR_EXPRESSION "Particle 1 is behind the camera lens")
 
+# --- Error path: three_depths with 532.1 nm for particle 2, but 532 nm in the config.
+set(DS_WAVELENGTH_DIR ${CMAKE_CURRENT_BINARY_DIR}/scenes/wavelength_mismatch)
+file(READ scenes/three_depths/particles.dat DS_PRT_TEXT)
+string(REGEX REPLACE "532\\.0([^\n]* 100\\.0 +50\\.0 )" "532.1\\1" DS_PRT_TEXT "${DS_PRT_TEXT}")
+file(WRITE ${DS_WAVELENGTH_DIR}/particles.dat "${DS_PRT_TEXT}")
+file(READ scenes/three_depths/scene.cfg DS_CFG_TEXT)
+string(REGEX REPLACE "particles_definition_file +=[^\n]*"
+       "particles_definition_file = ${DS_WAVELENGTH_DIR}/particles.dat" DS_CFG_TEXT "${DS_CFG_TEXT}")
+file(WRITE ${DS_WAVELENGTH_DIR}/scene.cfg "${DS_CFG_TEXT}")
+add_test(NAME scene_wavelength_mismatch_error
+    COMMAND $<TARGET_FILE:detscat_cli> -o ${DS_WAVELENGTH_DIR} ${DS_WAVELENGTH_DIR}/scene.cfg
+    WORKING_DIRECTORY ${PROJECT_SOURCE_DIR})
+set_tests_properties(scene_wavelength_mismatch_error PROPERTIES
+    PASS_REGULAR_EXPRESSION
+    "Particle 2 has wavelength 532.1 nm, but wavelength_nm in the config is 532 nm")
+
 # --- Scene tests: run detscat on tests/scenes/<name>, compare with tests/reference/ ---------
 # Optional: need Python 3 with NumPy (not needed to build detscat). Run from the repository
 # root because scene paths are relative to it; outputs go to the build tree.

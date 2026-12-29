@@ -450,6 +450,15 @@ bool ds_load_data(DsContext *detscat, DsError *err) {
 
     // FMLS + PAR_IDXS
     for (size_t i = 0; i < detscat->prt.n_particles; ++i) {
+        // The particle's wavelength selects the DDSCAT table, the one in the config sets k
+        if (!(fabs(detscat->prt.particles[i].wavelength_nm - detscat->cfg.wavelength_nm) < 1e-6)) {
+            DS_SET_ERROR(err, DS_ERR_RANGE,
+                              "Particle %zu has wavelength %.10g nm, but wavelength_nm in the "
+                              "config is %.10g nm",
+                              i + 1, detscat->prt.particles[i].wavelength_nm,
+                              detscat->cfg.wavelength_nm);
+            goto cleanup_ddscat;
+        }
 
         size_t idx;
         if (!find_type_index(&detscat->prt,
