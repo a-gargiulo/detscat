@@ -1294,6 +1294,8 @@ bool ds_simulation_run(DsContext *detscat, DsError *err) {
     const double scale = (dxi * dxi * deta * deta) /
                          (lam * lam * z * z);
 
+    /* All three components: the one along the camera axis is small (0.02 % of the light at
+     * f/8), but without it the sum would miss part of the light that enters the lens. */
     for (size_t i = 0; i < N_tot; ++i) {
         double Ex_re = creal(out[i + 0 * N_tot]);
         double Ex_im = cimag(out[i + 0 * N_tot]);
