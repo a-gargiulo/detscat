@@ -49,6 +49,14 @@ typedef struct {
     size_t n_entries;
 } DsFmlCache;
 
+/* Aperture grid (M_x x M_y points, spacing dxi and deta in m) and zero-padded FFT grid
+ * (N_x x N_y points, same spacing) */
+typedef struct {
+    size_t M_x, M_y;
+    size_t N_x, N_y;
+    double dxi, deta;
+} DsGrid;
+
 
 // --- Static helper (PRIVATE) ---
 static void ds_banner_print(FILE *out) {
@@ -1129,105 +1137,33 @@ static bool ds_check_aperture_sampling(double dxi, const DsContext *detscat, DsE
     return true;
 }
 
-bool ds_simulation_run(DsContext *detscat, DsError *err) {
-    assert(detscat);
-
-    bool exit_code = true;
-
-    const double lam = detscat->cfg.wavelength_nm * DS_CONST_NM2M;
-
-    double z;
-    if (!ds_camera_image_distance(&z, detscat->cam.intrinsics.f, detscat->cfg.focus_distance_m)) {
-        DS_SET_ERROR(err, DS_ERR_INVALID_ARG,
-                          "focus_distance_m (%g m) must be finite and larger than "
-                          "focal_length_mm (%g mm), which must be positive",
-                          detscat->cfg.focus_distance_m, detscat->cfg.focal_length_mm);
-        return false;
-    }
-
-    ds_log(DS_INFO, "Image distance: %g m", z);
-
-    const double D_a = detscat->cam.intrinsics.f / detscat->cam.f_number;
-
-    const int M_cfg = detscat->cfg.aperture_grid_size;
-    const int N_cfg = detscat->cfg.fft_grid_size;
-    if (M_cfg < 2 || N_cfg < M_cfg) {
-        DS_SET_ERROR(err, DS_ERR_RANGE,
-                          "Grid sizes must satisfy 2 <= aperture_grid_size "
-                          "(%d) <= fft_grid_size (%d)", M_cfg, N_cfg);
-        return false;
-    }
-
-    const size_t M_x = (size_t)M_cfg;
-    const size_t M_y = (size_t)M_cfg;
-
-    const size_t N_x = (size_t)N_cfg;
-    const size_t N_y = (size_t)N_cfg;
-
-
-    const double dxi = D_a / (M_x - 1);
-    ds_log(DS_INFO, "dxi = %lf", dxi);
-    const double deta = D_a / (M_y - 1);
-
-    if (!ds_check_aperture_sampling(dxi, detscat, err)) return false;
-
-    /* Goodman, Eq. (5-27) */
-    const double dx = lam * z / (N_x * dxi);
-    const double dy = lam * z / (N_y * deta);
-    ds_log(DS_INFO, "Image spacing: dx = %g m, dy = %g m", dx, dy);
-
+/* From the field at the aperture to the intensity on the sensor plane: lens, Fresnel phase, FFT
+ * (Goodman's Fresnel transform, applied to each field component separately).
+ * E_a: 3 * M_tot values in V/m (camera axes); XI, ETA: aperture points in m.
+ * f: focal length, z: distance from the lens to the sensor, lam: wavelength, all in m.
+ * intensity: N_tot values, sum of |E|^2 over the components in V^2/m^2. */
+static bool ds_optics_propagate(double *intensity, const double complex *E_a,
+                                const double *XI, const double *ETA, const DsGrid *grid,
+                                double lam, double f, double z, DsError *err) {
+    const size_t M_x = grid->M_x, M_y = grid->M_y;
+    const size_t N_x = grid->N_x, N_y = grid->N_y;
+    const double dxi = grid->dxi, deta = grid->deta;
     const size_t M_tot = M_x * M_y;
     const size_t N_tot = N_x * N_y;
 
-    const double N_F = (D_a / 2.0) * (D_a / 2.0) / (lam * z);
-    ds_log(DS_INFO, "Fresnel Number, N_F = %lf", N_F);
+    bool exit_code = true;
 
-
-    double *XI = NULL, *ETA = NULL;
-    double complex *E_a = NULL, *prod = NULL, *prod_pad = NULL;
-    double *intensity = NULL;
+    double complex *prod = NULL, *prod_pad = NULL;
     fftw_complex *in = NULL, *out = NULL;
     fftw_plan p = NULL;
 
-
-    XI = calloc(M_tot, sizeof(double));
-    ETA = calloc(M_tot, sizeof(double));
-    if (!XI || !ETA) {
-        DS_SET_ERROR(err, DS_ERR_MEMORY,
-                          "Could not allocate memory for aperture mesh");
-        exit_code = false;
-        goto cleanup;
-    }
-
-
-    E_a = calloc(3 * M_tot, sizeof(double complex));
     prod = calloc(3 * M_tot, sizeof(double complex));
     prod_pad = calloc(3 * N_tot, sizeof(double complex));
-    if (!E_a || !prod || !prod_pad) {
-        DS_SET_ERROR(err, DS_ERR_MEMORY,
-                          "Could not allocate memory for aperture field");
-        exit_code = false;
-        goto cleanup;
-    }
-
-    intensity = calloc(N_tot, sizeof(double));
     in = fftw_malloc(sizeof(fftw_complex) * N_tot * 3);
     out = fftw_malloc(sizeof(fftw_complex) * N_tot * 3);
-    if (!intensity || !in || !out) {
+    if (!prod || !prod_pad || !in || !out) {
         DS_SET_ERROR(err, DS_ERR_MEMORY,
-                          "Could not allocate memory for image field");
-        exit_code = false;
-        goto cleanup;
-    }
-
-
-    // Aperture grid
-    for (size_t i = 0; i < M_tot; ++i) {
-        XI[i] = -D_a / 2.0 + (i % M_x) * dxi;
-        ETA[i] = -D_a / 2.0 + (i / M_x) * deta;
-    }
-
-    if (!ds_aperture_field(E_a, XI, ETA, M_tot, detscat, err)) {
+                          "Could not allocate memory for the image field");
         exit_code = false;
         goto cleanup;
     }
@@ -1236,7 +1172,7 @@ bool ds_simulation_run(DsContext *detscat, DsError *err) {
     for (size_t i = 0; i < M_tot; ++i) {
         double qp = DS_PI  * (XI[i] * XI[i] + ETA[i] * ETA[i]) / (lam * z);
         double lp = - DS_PI  * (XI[i] * XI[i] + ETA[i] * ETA[i]) /
-                    (lam * detscat->cam.intrinsics.f);
+                    (lam * f);
         double complex exp_qp = cexp(CMPLX(0.0, qp));
         double complex exp_lp = cexp(CMPLX(0.0, lp));
         for (size_t kk = 0; kk < 3; ++kk) {
@@ -1289,8 +1225,6 @@ bool ds_simulation_run(DsContext *detscat, DsError *err) {
         ds_fftshift2D(out + kk * N_tot, N_x, N_y);
     }
 
-
-
     const double scale = (dxi * dxi * deta * deta) /
                          (lam * lam * z * z);
 
@@ -1309,6 +1243,114 @@ bool ds_simulation_run(DsContext *detscat, DsError *err) {
             (Ey_re * Ey_re + Ey_im * Ey_im) +
             (Ez_re * Ez_re + Ez_im * Ez_im)
         );
+    }
+
+cleanup:
+    free(prod); free(prod_pad);
+    fftw_free(in); fftw_free(out);
+    fftw_destroy_plan(p);
+    return exit_code;
+}
+
+bool ds_simulation_run(DsContext *detscat, DsError *err) {
+    assert(detscat);
+
+    bool exit_code = true;
+
+    const double lam = detscat->cfg.wavelength_nm * DS_CONST_NM2M;
+
+    double z;
+    if (!ds_camera_image_distance(&z, detscat->cam.intrinsics.f, detscat->cfg.focus_distance_m)) {
+        DS_SET_ERROR(err, DS_ERR_INVALID_ARG,
+                          "focus_distance_m (%g m) must be finite and larger than "
+                          "focal_length_mm (%g mm), which must be positive",
+                          detscat->cfg.focus_distance_m, detscat->cfg.focal_length_mm);
+        return false;
+    }
+
+    ds_log(DS_INFO, "Image distance: %g m", z);
+
+    const double D_a = detscat->cam.intrinsics.f / detscat->cam.f_number;
+
+    const int M_cfg = detscat->cfg.aperture_grid_size;
+    const int N_cfg = detscat->cfg.fft_grid_size;
+    if (M_cfg < 2 || N_cfg < M_cfg) {
+        DS_SET_ERROR(err, DS_ERR_RANGE,
+                          "Grid sizes must satisfy 2 <= aperture_grid_size "
+                          "(%d) <= fft_grid_size (%d)", M_cfg, N_cfg);
+        return false;
+    }
+
+    const size_t M_x = (size_t)M_cfg;
+    const size_t M_y = (size_t)M_cfg;
+
+    const size_t N_x = (size_t)N_cfg;
+    const size_t N_y = (size_t)N_cfg;
+
+    const double dxi = D_a / (M_x - 1);
+    ds_log(DS_INFO, "dxi = %lf", dxi);
+    const double deta = D_a / (M_y - 1);
+
+    const DsGrid grid = {.M_x = M_x, .M_y = M_y, .N_x = N_x, .N_y = N_y,
+                         .dxi = dxi, .deta = deta};
+
+    if (!ds_check_aperture_sampling(dxi, detscat, err)) return false;
+
+    /* Goodman, Eq. (5-27) */
+    const double dx = lam * z / (N_x * dxi);
+    const double dy = lam * z / (N_y * deta);
+    ds_log(DS_INFO, "Image spacing: dx = %g m, dy = %g m", dx, dy);
+
+    const size_t M_tot = M_x * M_y;
+    const size_t N_tot = N_x * N_y;
+
+    const double N_F = (D_a / 2.0) * (D_a / 2.0) / (lam * z);
+    ds_log(DS_INFO, "Fresnel Number, N_F = %lf", N_F);
+
+    double *XI = NULL, *ETA = NULL;
+    double complex *E_a = NULL;
+    double *intensity = NULL;
+
+    XI = calloc(M_tot, sizeof(double));
+    ETA = calloc(M_tot, sizeof(double));
+    if (!XI || !ETA) {
+        DS_SET_ERROR(err, DS_ERR_MEMORY,
+                          "Could not allocate memory for aperture mesh");
+        exit_code = false;
+        goto cleanup;
+    }
+
+    E_a = calloc(3 * M_tot, sizeof(double complex));
+    if (!E_a) {
+        DS_SET_ERROR(err, DS_ERR_MEMORY,
+                          "Could not allocate memory for aperture field");
+        exit_code = false;
+        goto cleanup;
+    }
+
+    intensity = calloc(N_tot, sizeof(double));
+    if (!intensity) {
+        DS_SET_ERROR(err, DS_ERR_MEMORY,
+                          "Could not allocate memory for the image");
+        exit_code = false;
+        goto cleanup;
+    }
+
+    // Aperture grid
+    for (size_t i = 0; i < M_tot; ++i) {
+        XI[i] = -D_a / 2.0 + (i % M_x) * dxi;
+        ETA[i] = -D_a / 2.0 + (i / M_x) * deta;
+    }
+
+    if (!ds_aperture_field(E_a, XI, ETA, M_tot, detscat, err)) {
+        exit_code = false;
+        goto cleanup;
+    }
+
+    if (!ds_optics_propagate(intensity, E_a, XI, ETA, &grid, lam,
+                             detscat->cam.intrinsics.f, z, err)) {
+        exit_code = false;
+        goto cleanup;
     }
 
     // obtain pixels
@@ -1356,9 +1398,7 @@ bool ds_simulation_run(DsContext *detscat, DsError *err) {
 
 cleanup:
     free(XI); free(ETA);
-    free(E_a); free(prod); free(prod_pad);
+    free(E_a);
     free(intensity);
-    fftw_free(in); fftw_free(out);
-    fftw_destroy_plan(p);
     return exit_code;
 }
