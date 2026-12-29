@@ -1,6 +1,6 @@
 # Basic example
 
-Five spheres (radius 0.5 µm, wavelength 532 nm) a few millimetres apart,
+Five spheres (radius 0.5 µm, wavelength 532 nm) within 1.3 mm of the lab origin,
 illuminated by a plane wave along lab direction (1, 0, -1) and imaged by a
 camera at (-0.4243, 0, -0.4243) m looking along (1, 0, 1), focused at 0.6 m (the
 lab origin), with f = 300 mm and f/8. All settings and the lab-frame conventions are described in the comments
