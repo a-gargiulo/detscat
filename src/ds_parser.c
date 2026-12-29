@@ -1138,6 +1138,24 @@ static bool ds_parser_initial_par(const char *line,
         }
 
         ctx->iorth_found = true;
+    } else if (strstr(line, "NAMBIENT")) {
+        double n;
+        if (sscanf(line, "%lf", &n) != 1) {
+            DS_PARSER_SET_ERROR(parser, DS_PARSER_ERR_FORMAT,
+                             "Invalid NAMBIENT format at line %d",
+                             parser->line_number);
+            return false;
+        }
+
+        /* detscat's k = 2 pi / lambda has no refractive index of the surrounding gas */
+        if (!(fabs(n - 1.0) < 1e-6)) {
+            DS_PARSER_SET_ERROR(parser, DS_PARSER_ERR_FORMAT,
+                             "NAMBIENT must be 1, but got %.10g at line %d",
+                             n, parser->line_number);
+            return false;
+        }
+
+        ctx->nambient_found = true;
     } else if (strstr(line, "NBETA")) {    
         if (!ds_parser_parse_sampling_params_par(
             line, "BETA", ctx, parser, false))
@@ -2064,6 +2082,13 @@ bool ds_parser_check_final_state_par(DsParser *parser,
     if (!ctxt->iorth_found) {
         DS_PARSER_SET_ERROR(parser, DS_PARSER_ERR_FORMAT,
                          "No IORTH line found (must be 2)");
+        ds_ddscat_par_free_subset(ctxt->par, ctxt->components_allocated);
+        return false;
+    }
+
+    if (!ctxt->nambient_found) {
+        DS_PARSER_SET_ERROR(parser, DS_PARSER_ERR_FORMAT,
+                         "No NAMBIENT line found (must be 1)");
         ds_ddscat_par_free_subset(ctxt->par, ctxt->components_allocated);
         return false;
     }

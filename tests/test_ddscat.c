@@ -20,6 +20,7 @@ static void test_par_orientations_match_fml_headers(void);
 static void test_par_single_theta(void);
 static void test_par_cmdfrm_rejected(void);
 static void test_par_iorth_rejected(void);
+static void test_par_nambient_rejected(void);
 static void test_par_e01_rejected(void);
 static void test_par_long_method_rejected(void);
 static void test_fml_planes_aligned(void);
@@ -48,6 +49,7 @@ int main(void) {
     DS_RUN(test_par_single_theta);
     DS_RUN(test_par_cmdfrm_rejected);
     DS_RUN(test_par_iorth_rejected);
+    DS_RUN(test_par_nambient_rejected);
     DS_RUN(test_par_e01_rejected);
     DS_RUN(test_par_long_method_rejected);
     DS_RUN(test_fml_planes_aligned);
@@ -254,6 +256,15 @@ static void test_par_iorth_rejected(void) {
     check_par_rejected("IORTH", "= IORTH  (=1 to do only pol. state e01)",
                        "Invalid IORTH format");
     check_par_rejected("IORTH", NULL, "No IORTH line found");
+}
+
+static void test_par_nambient_rejected(void) {
+    check_par_rejected("NAMBIENT", "1.3300 = NAMBIENT",
+                       "NAMBIENT must be 1, but got 1.33 at line 29");
+    check_par_rejected("NAMBIENT", "1.0003 = NAMBIENT", "but got 1.0003");
+    check_par_rejected("NAMBIENT", "nan = NAMBIENT", "NAMBIENT must be 1");
+    check_par_rejected("NAMBIENT", "= NAMBIENT", "Invalid NAMBIENT format");
+    check_par_rejected("NAMBIENT", NULL, "No NAMBIENT line found");
 }
 
 static void test_par_e01_rejected(void) {
