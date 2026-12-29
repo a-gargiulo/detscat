@@ -133,13 +133,18 @@ def read_refractive_index(folder):
     raise ValueError("no refractive index in the .fml header")
 
 
+def camera_axes(cfg):
+    """Unit vectors x_cam, y_cam (down) and z_cam (viewing direction), as rows."""
+    z_cam = np.array(cfg["camera_direction"]) / np.linalg.norm(cfg["camera_direction"])
+    y_cam = np.array([0, -1.0, 0]) + z_cam[1] * z_cam
+    y_cam /= np.linalg.norm(y_cam)
+    return np.array([np.cross(y_cam, z_cam), y_cam, z_cam])
+
+
 def aperture_field(cfg, mie):
     """Eq. (11) on the aperture grid, in camera axes: array (3, M, M) as written by detscat."""
     assert cfg["light_source_direction"] == [1.0, 0.0, 0.0]
-    z_cam = np.array(cfg["camera_direction"]) / np.linalg.norm(cfg["camera_direction"])
-    y_cam = np.array([0, -1.0, 0]) + z_cam[1] * z_cam     # image y axis: down
-    y_cam /= np.linalg.norm(y_cam)
-    x_cam = np.cross(y_cam, z_cam)
+    x_cam, y_cam, z_cam = camera_axes(cfg)
 
     k = 2 * np.pi / (float(cfg["wavelength_nm"]) * 1e-9)
     area = np.pi / 4 * (float(cfg["beam_diameter_mm"]) * 1e-3) ** 2

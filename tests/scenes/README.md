@@ -14,6 +14,9 @@ M = 101, FFT grid N = 256, `write_fields = true`. Particles: `tests/data/test_sp
 | `three_depths` | (0, 0, −500), (100, 50, 0), (−100, −50, 500): near the axis, at three depths |
 | `off_axis` | (300, 0, 0), (0, 300, 0), (−200, −200, 0), (250, −150, 0): one object plane |
 
+`position_off_axis` also checks where the particles of `off_axis` appear in the image
+(`scripts/position_test.py`).
+
 `no_light` is `three_depths` with zero pulse energy (only a `scene.cfg`). It has no references: the
 aperture field and the intensity must be exactly zero.
 

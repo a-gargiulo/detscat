@@ -151,6 +151,14 @@ if(Python3_Interpreter_FOUND AND NOT DS_NUMPY_MISSING)
             WORKING_DIRECTORY ${PROJECT_SOURCE_DIR})
     endforeach()
 
+    # Image scale: every particle of off_axis appears where a pinhole camera puts it.
+    add_test(NAME position_off_axis
+        COMMAND ${Python3_EXECUTABLE} ${PROJECT_SOURCE_DIR}/scripts/position_test.py
+            --detscat $<TARGET_FILE:detscat_cli>
+            --scene tests/scenes/off_axis
+            --out ${CMAKE_CURRENT_BINARY_DIR}/scenes/position_off_axis
+        WORKING_DIRECTORY ${PROJECT_SOURCE_DIR})
+
     # off_axis moved away from the world origin: compared with the references of off_axis.
     # Looser tolerance: round-off of positions near 1 m times k = 1.2e7 rad/m.
     add_test(NAME scene_off_axis_shifted

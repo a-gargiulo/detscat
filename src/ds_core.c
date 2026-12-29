@@ -1117,10 +1117,10 @@ bool ds_simulation_run(DsContext *detscat, DsError *err) {
     ds_log(DS_INFO, "dxi = %lf", dxi);
     const double deta = D_a / (M_y - 1);
 
-    const double dx = lam * z / ((N_x - 1) * dxi); 
-    const double dy = lam * z / ((N_y - 1) * deta); 
-    const double L_x = dx * (N_x - 1);
-    const double L_y = dy * (N_y - 1);
+    /* Goodman, Eq. (5-27) */
+    const double dx = lam * z / (N_x * dxi);
+    const double dy = lam * z / (N_y * deta);
+    ds_log(DS_INFO, "Image spacing: dx = %g m, dy = %g m", dx, dy);
 
     const size_t M_tot = M_x * M_y;
     const size_t N_tot = N_x * N_y;
@@ -1130,7 +1130,6 @@ bool ds_simulation_run(DsContext *detscat, DsError *err) {
 
 
     double *XI = NULL, *ETA = NULL;
-    double *X = NULL, *Y = NULL;
     double complex *E_a = NULL, *prod = NULL, *prod_pad = NULL;
     double *intensity = NULL;
     fftw_complex *in = NULL, *out = NULL;
@@ -1157,12 +1156,10 @@ bool ds_simulation_run(DsContext *detscat, DsError *err) {
         goto cleanup;
     }
 
-    X = calloc(N_tot, sizeof(double));
-    Y = calloc(N_tot, sizeof(double));
     intensity = calloc(N_tot, sizeof(double));
     in = fftw_malloc(sizeof(fftw_complex) * N_tot * 3);
     out = fftw_malloc(sizeof(fftw_complex) * N_tot * 3);
-    if (!X || !Y || !intensity || !in || !out) {
+    if (!intensity || !in || !out) {
         DS_SET_ERROR(err, DS_ERR_MEMORY,
                           "Could not allocate memory for image field");
         exit_code = false;
@@ -1213,8 +1210,6 @@ bool ds_simulation_run(DsContext *detscat, DsError *err) {
     }
 
     for (size_t i = 0; i < N_tot; ++i) {
-        X[i] = -L_x / 2.0 + (i % N_x) * dx;
-        Y[i] = -L_y / 2.0 + (i / N_x) * dy;
         for (size_t kk = 0; kk < 3; ++kk) {
             size_t idx = i + kk * N_tot;
             in[idx] = prod_pad[idx];
@@ -1305,7 +1300,6 @@ bool ds_simulation_run(DsContext *detscat, DsError *err) {
 
 cleanup:
     free(XI); free(ETA);
-    free(X); free(Y);
     free(E_a); free(prod); free(prod_pad);
     free(intensity);
     fftw_free(in); fftw_free(out);
