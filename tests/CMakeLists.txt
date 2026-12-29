@@ -105,6 +105,38 @@ add_test(NAME scene_single_wavelength
     COMMAND $<TARGET_FILE:detscat_cli> scene.cfg
     WORKING_DIRECTORY ${DS_SINGLE_WL_DIR})
 
+# --- Aperture sampling: oblique_polarized with the focus moved to 0.5 m, so that both the angle
+# and the defocus count (182 points without the defocus). Particle 2 is the worst, not the first
+# one that fails. 196 is the smallest grid for which the exact phase (square root not expanded)
+# changes by at most pi between neighboring points; computed separately with NumPy.
+set(DS_SAMPLING_DIR ${CMAKE_CURRENT_BINARY_DIR}/scenes/aperture_sampling)
+file(READ scenes/oblique_polarized/scene.cfg DS_CFG_TEXT)
+string(REGEX REPLACE "focus_distance_m +=[^\n]*" "focus_distance_m = 0.5" DS_CFG_TEXT "${DS_CFG_TEXT}")
+foreach(M 100 195 196)
+    string(REGEX REPLACE "aperture_grid_size +=[^\n]*" "aperture_grid_size = ${M}"
+           DS_CFG_M "${DS_CFG_TEXT}")
+    file(WRITE ${DS_SAMPLING_DIR}/${M}/scene.cfg "${DS_CFG_M}")
+    add_test(NAME scene_aperture_sampling_${M}
+        COMMAND $<TARGET_FILE:detscat_cli> -o ${DS_SAMPLING_DIR}/${M} ${DS_SAMPLING_DIR}/${M}/scene.cfg
+        WORKING_DIRECTORY ${PROJECT_SOURCE_DIR})
+endforeach()
+foreach(M 100 195)
+    set_tests_properties(scene_aperture_sampling_${M} PROPERTIES
+        PASS_REGULAR_EXPRESSION
+        "too coarse for particle 2 at .* use aperture_grid_size >= 196 \\(now ${M}\\)")
+endforeach()
+
+# --- Error path: camera turned around, so that all particles are behind the lens.
+file(READ scenes/wide_cloud/scene.cfg DS_CFG_TEXT)
+string(REGEX REPLACE "camera_direction +=[^\n]*" "camera_direction = [0.0, 0.0, 1.0]"
+       DS_CFG_TEXT "${DS_CFG_TEXT}")
+file(WRITE ${DS_SAMPLING_DIR}/behind/scene.cfg "${DS_CFG_TEXT}")
+add_test(NAME scene_behind_lens_error
+    COMMAND $<TARGET_FILE:detscat_cli> -o ${DS_SAMPLING_DIR}/behind ${DS_SAMPLING_DIR}/behind/scene.cfg
+    WORKING_DIRECTORY ${PROJECT_SOURCE_DIR})
+set_tests_properties(scene_behind_lens_error PROPERTIES
+    PASS_REGULAR_EXPRESSION "Particle 1 is behind the camera lens")
+
 # --- Scene tests: run detscat on tests/scenes/<name>, compare with tests/reference/ ---------
 # Optional: need Python 3 with NumPy (not needed to build detscat). Run from the repository
 # root because scene paths are relative to it; outputs go to the build tree.

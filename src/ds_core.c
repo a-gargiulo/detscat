@@ -1072,10 +1072,53 @@ static bool ds_aperture_field(double complex *E_a, const double *XI, const doubl
     return true;
 }
 
+/* The phase that goes into the FFT (particle + lens + Fresnel) may change by at most pi between
+ * neighboring aperture points; otherwise the particle's image appears in a wrong place (aliasing).
+ * With the particle at (X, Y, Z) in the camera frame, R = D_a/2 and the focus distance s:
+ *     alpha = max(|X|, |Y|)/Z + R |1/Z - 1/s| <= lam/(2 dxi)
+ * dxi: spacing of the aperture grid in m. */
+static bool ds_check_aperture_sampling(double dxi, const DsContext *detscat, DsError *err) {
+    const double lam = detscat->cfg.wavelength_nm * DS_CONST_NM2M;
+    const double D_a = detscat->cam.intrinsics.f / detscat->cam.f_number;
+    const double R = D_a / 2.0;
+    const double s = detscat->cfg.focus_distance_m;
+    const double alpha_max = lam / (2.0 * dxi);
 
+    double alpha_worst = 0.0;
+    size_t j_worst = 0;
+    DsVec3 p_worst = {0};
 
+    for (size_t j = 0; j < detscat->prt.n_particles; ++j) {
+        DsVec3 p;
+        ds_transform_point(&p, &detscat->cam.extrinsics, &detscat->prt.particles[j].position);
+        if (p.z <= 0) {
+            DS_SET_ERROR(err, DS_ERR_RANGE,
+                         "Particle %zu is behind the camera lens, at (%g, %g, %g) m in the "
+                         "camera frame",
+                         j + 1, p.x, p.y, p.z);
+            return false;
+        }
 
+        double alpha = fmax(fabs(p.x), fabs(p.y)) / p.z + R * fabs(1.0 / p.z - 1.0 / s);
+        if (alpha > alpha_worst) {
+            alpha_worst = alpha;
+            j_worst = j;
+            p_worst = p;
+        }
+    }
 
+    if (alpha_worst > alpha_max) {
+        /* alpha <= lam/(2 dxi) with dxi = D_a/(M - 1), solved for M */
+        const double M_min = ceil(2.0 * D_a * alpha_worst / lam) + 1.0;
+        DS_SET_ERROR(err, DS_ERR_RANGE,
+                     "Aperture grid too coarse for particle %zu at (%g, %g, %g) m in the "
+                     "camera frame: use aperture_grid_size >= %.0f (now %.0f)",
+                     j_worst + 1, p_worst.x, p_worst.y, p_worst.z, M_min, round(D_a / dxi) + 1.0);
+        return false;
+    }
+
+    return true;
+}
 
 bool ds_simulation_run(DsContext *detscat, DsError *err) {
     assert(detscat);
@@ -1116,6 +1159,8 @@ bool ds_simulation_run(DsContext *detscat, DsError *err) {
     const double dxi = D_a / (M_x - 1);
     ds_log(DS_INFO, "dxi = %lf", dxi);
     const double deta = D_a / (M_y - 1);
+
+    if (!ds_check_aperture_sampling(dxi, detscat, err)) return false;
 
     /* Goodman, Eq. (5-27) */
     const double dx = lam * z / (N_x * dxi);
