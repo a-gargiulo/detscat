@@ -2,6 +2,7 @@
 
 #include "detscat.h"
 
+#include "ds_base.h"
 #include "ds_error.h"
 
 #include <assert.h>
@@ -30,6 +31,7 @@ static inline bool ds_log_level_is_valid(DsLogLevel level) {
     }
 }
 
+DS_PRINTF_FORMAT(3, 0)
 static void ds_log_vprint(FILE *out, const char *prefix, const char *fmt,
                           va_list args) {
     if (!fmt || !*fmt) return;

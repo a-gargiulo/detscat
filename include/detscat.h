@@ -100,6 +100,10 @@ const char *ds_error_message(const DsError *err);
 /* ==========================================================================
  * Logging
  * ========================================================================== */
+/* GCC and Clang check the values against the format string, as for printf */
+#if defined(__GNUC__)
+__attribute__((format(printf, 2, 3)))
+#endif
 void ds_log(DsLogLevel level, const char *fmt, ...);
 void ds_log_error(const DsError *err);
 
