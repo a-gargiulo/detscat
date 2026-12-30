@@ -944,9 +944,10 @@ static bool save_pgm(const char* filename, double* intensity, int N_x,
     // PGM header
     fprintf(f, "P5\n%d %d\n255\n", N_x, N_y);
 
-    // Write pixels bottom-to-top (flip Y-axis)
+    // The image on the sensor is rotated by 180 degrees. Reverse both axes, so that the preview
+    // looks like a real photo, seen from behind the camera.
     for (int j = N_y - 1; j >= 0; --j) {
-        for (int i = 0; i < N_x; ++i) {
+        for (int i = N_x - 1; i >= 0; --i) {
             int idx = j * N_x + i;
             uint8_t val = (uint8_t)(255.0 * sqrt(intensity[idx] / I_max)); // sqrt for better dynamic range
             fwrite(&val, 1, 1, f);
