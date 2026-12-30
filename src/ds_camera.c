@@ -89,61 +89,6 @@ void ds_camera_free(DsCamera *cam) {
     cam->image.height = 0;
 }
 
-// void ds_camera_pixel_coordinate_to_world(DsVec3 *p, int u, int v, const DsCamera *cam) {
-//     // p->x = cam->intrinsics.p_x * (u - cam->intrinsics.c_x) * cam->extrinsics.rotation.m11 +
-//     //        cam->intrinsics.p_y * (v - cam->intrinsics.c_y) * cam->extrinsics.rotation.m21 +
-//     //        cam->intrinsics.f * cam->extrinsics.rotation.m31 -
-//     //        cam->extrinsics.translation.x;
-//     // p->y = cam->intrinsics.p_x * (u - cam->intrinsics.c_x) * cam->extrinsics.rotation.m12 +
-//     //        cam->intrinsics.p_y * (v - cam->intrinsics.c_y) * cam->extrinsics.rotation.m22 +
-//     //        cam->intrinsics.f * cam->extrinsics.rotation.m32 -
-//     //        cam->extrinsics.translation.y;
-//     // p->z = cam->intrinsics.p_x * (u - cam->intrinsics.c_x) * cam->extrinsics.rotation.m13 +
-//     //        cam->intrinsics.p_y * (v - cam->intrinsics.c_y) * cam->extrinsics.rotation.m23 +
-//     //        cam->intrinsics.f * cam->extrinsics.rotation.m33 -
-//     //        cam->extrinsics.translation.z;
-//     p->x = cam->intrinsics.p_x * (u - cam->intrinsics.c_x) * cam->extrinsics.rotation.m11 +
-//            cam->intrinsics.p_y * (v - cam->intrinsics.c_y) * cam->extrinsics.rotation.m21 +
-//            cam->intrinsics.f * cam->extrinsics.rotation.m31 -
-//            cam->extrinsics.translation.x * cam->extrinsics.rotation.m11 -
-//            cam->extrinsics.translation.y * cam->extrinsics.rotation.m21 -
-//            cam->extrinsics.translation.z * cam->extrinsics.rotation.m31;
-//     p->y = cam->intrinsics.p_x * (u - cam->intrinsics.c_x) * cam->extrinsics.rotation.m12 +
-//            cam->intrinsics.p_y * (v - cam->intrinsics.c_y) * cam->extrinsics.rotation.m22 +
-//            cam->intrinsics.f * cam->extrinsics.rotation.m32 -
-//            cam->extrinsics.translation.x * cam->extrinsics.rotation.m12 -
-//            cam->extrinsics.translation.y * cam->extrinsics.rotation.m22 -
-//            cam->extrinsics.translation.z * cam->extrinsics.rotation.m32;
-//     p->z = cam->intrinsics.p_x * (u - cam->intrinsics.c_x) * cam->extrinsics.rotation.m13 +
-//            cam->intrinsics.p_y * (v - cam->intrinsics.c_y) * cam->extrinsics.rotation.m23 +
-//            cam->intrinsics.f * cam->extrinsics.rotation.m33 -
-//            cam->extrinsics.translation.x * cam->extrinsics.rotation.m13 -
-//            cam->extrinsics.translation.y * cam->extrinsics.rotation.m23 -
-//            cam->extrinsics.translation.z * cam->extrinsics.rotation.m33;
-// }
-
-
-// void ds_camera_pixel_observation_direction(const DsCamera *camera, DsVec3 *d, int u, int v) {
-//     DsVec3 dir;
-
-//     dir.x = camera->p_x * (u - camera->c_x) * camera->r.x +
-//             camera->p_y * (v - camera->c_y) * camera->u.x +
-//             camera->f * camera->n.x;
-//     dir.y = camera->p_x * (u - camera->c_x) * camera->r.y +
-//             camera->p_y * (v - camera->c_y) * camera->u.y +
-//             camera->f * camera->n.y;
-//     dir.z = camera->p_x * (u - camera->c_x) * camera->r.z +
-//             camera->p_y * (v - camera->c_y) * camera->u.z +
-//             camera->f * camera->n.z;
-
-//     double dir_norm = mymath_vec3_abs(&dir);
-
-//     d->x = dir.x / dir_norm;
-//     d->y = dir.y / dir_norm;
-//     d->z = dir.z / dir_norm;
-// }
-
-
 int ds_camera_get_pixel_index(int u, int v, const DsImage* img) {
     // Row-major
     return v * img->width + u;
