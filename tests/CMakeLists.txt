@@ -207,15 +207,37 @@ if(Python3_Interpreter_FOUND AND NOT DS_NUMPY_MISSING)
             --out ${CMAKE_CURRENT_BINARY_DIR}/scenes/position_off_axis
         WORKING_DIRECTORY ${PROJECT_SOURCE_DIR})
 
-    # Defocus: size of the blurred disc 5 mm in front of and 4 mm behind the plane in focus, and of
-    # the sharp spot in it. Fails for a parabolic lens phase, which does not fit the exact
-    # distances of the incoming wave (spherical aberration: discs 4 % too small and too large).
+    # Defocus: size and position of the blurred disc 5 mm in front of and 4 mm behind the plane in
+    # focus, and of the sharp spot in it; total light. Fails for a parabolic lens
+    # phase, which does not fit the exact distances of the incoming wave (spherical aberration:
+    # discs 4 % too small and too large).
     add_test(NAME defocus
         COMMAND ${Python3_EXECUTABLE} ${PROJECT_SOURCE_DIR}/scripts/defocus_test.py
             --detscat $<TARGET_FILE:detscat_cli>
             --scene tests/scenes/defocus
             --out ${CMAKE_CURRENT_BINARY_DIR}/scenes/defocus
         WORKING_DIRECTORY ${PROJECT_SOURCE_DIR})
+
+    # The same with another focal length (200 mm) and other f-numbers: blur, magnification and
+    # light must follow. At f/16 diffraction makes the discs clearly smaller than ray optics says.
+    foreach(lens "200;5.6" "300;16")
+        list(GET lens 0 DS_F_MM)
+        list(GET lens 1 DS_F_NUMBER)
+        set(DS_LENS_NAME defocus_f${DS_F_MM}_N${DS_F_NUMBER})
+        set(DS_LENS_DIR ${CMAKE_CURRENT_BINARY_DIR}/scenes/${DS_LENS_NAME})
+        file(READ scenes/defocus/scene.cfg DS_CFG_TEXT)
+        foreach(setting "focal_length_mm = ${DS_F_MM}.0" "f_number = ${DS_F_NUMBER}")
+            string(REGEX MATCH "^[a-z_]+" DS_KEY "${setting}")
+            string(REGEX REPLACE "${DS_KEY} +=[^\n]*" "${setting}" DS_CFG_TEXT "${DS_CFG_TEXT}")
+        endforeach()
+        file(WRITE ${DS_LENS_DIR}/scene.cfg "${DS_CFG_TEXT}")
+        add_test(NAME ${DS_LENS_NAME}
+            COMMAND ${Python3_EXECUTABLE} ${PROJECT_SOURCE_DIR}/scripts/defocus_test.py
+                --detscat $<TARGET_FILE:detscat_cli>
+                --scene ${DS_LENS_DIR}
+                --out ${DS_LENS_DIR}
+            WORKING_DIRECTORY ${PROJECT_SOURCE_DIR})
+    endforeach()
 
     # Preview test.pgm: upright and not mirrored, like a real photo.
     add_test(NAME preview
