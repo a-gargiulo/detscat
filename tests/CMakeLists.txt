@@ -217,6 +217,14 @@ if(Python3_Interpreter_FOUND AND NOT DS_NUMPY_MISSING)
             --out ${CMAKE_CURRENT_BINARY_DIR}/scenes/defocus
         WORKING_DIRECTORY ${PROJECT_SOURCE_DIR})
 
+    # Preview test.pgm: upright and not mirrored, like a real photo.
+    add_test(NAME preview
+        COMMAND ${Python3_EXECUTABLE} ${PROJECT_SOURCE_DIR}/scripts/preview_test.py
+            --detscat $<TARGET_FILE:detscat_cli>
+            --scene tests/scenes/preview
+            --out ${CMAKE_CURRENT_BINARY_DIR}/scenes/preview
+        WORKING_DIRECTORY ${PROJECT_SOURCE_DIR})
+
     # off_axis moved away from the world origin: compared with the references of off_axis.
     # Looser tolerance: round-off of positions near 1 m times k = 1.2e7 rad/m.
     add_test(NAME scene_off_axis_shifted
