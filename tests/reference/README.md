@@ -8,8 +8,7 @@ Debug and Release builds on one machine.
 - `current/` (used by the scene tests, `DS_SCENE_REFERENCE_SET` in `tests/CMakeLists.txt`):
   the behaviour of the code as of the latest physics fix. Every commit that is meant to change
   the results regenerates this set in the same commit and says why in the commit message, so
-  the scene tests always pass and every change to them has a stated reason. It does **not**
-  mean "verified against an independent reference" (the aperture field is checked by the `eq11_*` and `mie_*` tests).
+  the scene tests always pass and every change to them has a stated reason.
   Generated first after the `.fml` parser fix (rows of every plane after the first were shifted
   by one per plane), which changed the field by ~73 % of its maximum. Regenerated when the
   camera translation was removed from the aperture field: a constant 0.6 (V/m) less in its
@@ -19,8 +18,9 @@ Debug and Release builds on one machine.
   lens phase got the full square root on the particle side instead of Goodman's parabola (no
   spherical aberration): intensity up to 24 % of its maximum different (`three_depths`; 7 % in
   the other two), aperture field unchanged.
-- `before_fixes/`: the behaviour before any Phase 1 fix, kept for comparison until the end of
-  Phase 1, then deleted. Computed with the misaligned `.fml` tables, so it was never correct.
+  Since the end of Phase 1 (December 2026) this set counts as correct: every known issue that
+  affects it is fixed. It is still the output of the code itself; the independent checks are the
+  tests `eq11_*` and `mie_*` (aperture field), `position_off_axis` and `defocus` (image).
 
 Regenerate a set (only when a change is meant to alter the results; say so in the commit):
 
