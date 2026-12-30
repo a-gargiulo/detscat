@@ -945,7 +945,9 @@ static bool save_pgm(const char* filename, double* intensity, int N_x,
     for (int j = N_y - 1; j >= 0; --j) {
         for (int i = N_x - 1; i >= 0; --i) {
             int idx = j * N_x + i;
-            uint8_t val = (uint8_t)(255.0 * sqrt(intensity[idx] / I_max)); // sqrt for better dynamic range
+            uint8_t val = 0;  // black if there is no light at all
+            // sqrt for better dynamic range
+            if (I_max > 0.0) val = (uint8_t)(255.0 * sqrt(intensity[idx] / I_max));
             fwrite(&val, 1, 1, f);
         }
     }

@@ -20,7 +20,9 @@ import re
 import subprocess
 import sys
 
-import numpy as np
+sys.dont_write_bytecode = True  # no __pycache__ in scripts/
+import numpy as np  # noqa: E402
+from preview_test import read_pgm  # noqa: E402
 
 RTOL = 1e-9
 
@@ -70,8 +72,12 @@ def main() -> int:
 
     if len(args.left_out) == n_particles:
         good = image.max() == 0 and "All particles are outside the camera's view" in log
+        ok &= bool(good)
         print(f"{'PASS' if good else 'FAIL'} black image and a warning")
-        return 0 if ok and good else 1
+        good = read_pgm(args.out / "intensity.pgm").max() == 0
+        ok &= bool(good)
+        print(f"{'PASS' if good else 'FAIL'} intensity.pgm is black")
+        return 0 if ok else 1
 
     summary = f"{len(args.left_out)} of {n_particles} particles are outside the camera's view"
     good = summary in log
