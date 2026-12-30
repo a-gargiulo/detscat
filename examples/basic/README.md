@@ -16,8 +16,11 @@ of `detscat.cfg`.
 ## DDSCAT data
 
 The amplitude tables are not part of the repository. `particles.dat` expects
-the DDSCAT output for the sphere type in `data/spheres/` at the project root
-(`ddscat.par`, `*.fml`, ...). The `ddscat.par` must use `CMDFRM = 'LFRAME'`.
+the DDSCAT output for the sphere type in `data/sphere_a0.50_532nm/` at the
+project root (`ddscat.par`, `*.fml`, ...): a sphere of radius 0.5 µm at 532 nm.
+The `ddscat.par` must use `CMDFRM = 'LFRAME'`, `IORTH = 2` and `NAMBIENT = 1`, and
+its scattering planes must cover the camera direction, here φ ≈ −90° (= 270°);
+otherwise the run stops with "outside its DDSCAT table".
 
 ## Running
 
@@ -29,12 +32,5 @@ cmake -S . -B build && cmake --build build -j
 cd build && ./detscat ../examples/basic/detscat.cfg
 ```
 
-The image is written to `build/test.pgm`.
-
-## Current status: stops with a range error
-
-Since lookups outside the DDSCAT tables became errors (Phase 1), this example
-stops with "outside its DDSCAT table": the camera sees the cloud at
-φ ≈ −90° (= 270°), while `data/spheres` covers only φ = 0°–90°. Before, the
-amplitudes there were extrapolated from the φ = 0° and 2° planes. It needs
-DDSCAT data that cover the camera direction (steps 1.5/2.2).
+The image is written to `build/test.pgm`, oriented like a photo taken by the
+camera. It shows five sharp spots close to a horizontal line through the center.
