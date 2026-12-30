@@ -927,12 +927,15 @@ static void ds_fftshift2D(fftw_complex* data, int N_x, int N_y) {
     free(tmp);
 }
 
-static bool save_pgm(const char* filename, double* intensity, int N_x,
-                     int N_y) {
-    // Find maximum intensity for normalization
-    double I_max = 0.0;
+/* Write values (N_x per row, N_y rows) as an 8-bit PGM. The brightest value becomes 255, and the
+ * square root of the rest is shown for better dynamic range, so brightness cannot be compared
+ * between files. rotate turns the picture by 180 degrees: the light on the sensor is upside down,
+ * and turned it looks like a real photo, seen from behind the camera. */
+static bool save_pgm(const char *filename, const double *values, int N_x, int N_y, bool rotate) {
+    // Find maximum for normalization
+    double max = 0.0;
     for (int i = 0; i < N_x * N_y; ++i)
-        if (intensity[i] > I_max) I_max = intensity[i];
+        if (values[i] > max) max = values[i];
 
     FILE *f = fopen(filename, "wb");
     if (!f) return false;
@@ -940,14 +943,12 @@ static bool save_pgm(const char* filename, double* intensity, int N_x,
     // PGM header
     fprintf(f, "P5\n%d %d\n255\n", N_x, N_y);
 
-    // The image on the sensor is rotated by 180 degrees. Reverse both axes, so that the preview
-    // looks like a real photo, seen from behind the camera.
-    for (int j = N_y - 1; j >= 0; --j) {
-        for (int i = N_x - 1; i >= 0; --i) {
-            int idx = j * N_x + i;
+    // j, i: row from the top and column from the left in the file
+    for (int j = 0; j < N_y; ++j) {
+        for (int i = 0; i < N_x; ++i) {
+            int idx = rotate ? (N_y - 1 - j) * N_x + (N_x - 1 - i) : j * N_x + i;
             uint8_t val = 0;  // black if there is no light at all
-            // sqrt for better dynamic range
-            if (I_max > 0.0) val = (uint8_t)(255.0 * sqrt(intensity[idx] / I_max));
+            if (max > 0.0) val = (uint8_t)(255.0 * sqrt(values[idx] / max));
             fwrite(&val, 1, 1, f);
         }
     }
@@ -1455,7 +1456,7 @@ bool ds_simulation_run(DsContext *detscat, DsError *err) {
         exit_code = false;
         goto cleanup;
     }
-    if (!save_pgm(pgm_path.data, intensity, N_x, N_y)) {
+    if (!save_pgm(pgm_path.data, intensity, N_x, N_y, true)) {
         DS_SET_ERROR(err, DS_ERR_IO, "Could not write '%s'", pgm_path.data);
         exit_code = false;
     }
