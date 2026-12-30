@@ -57,6 +57,18 @@ typedef struct {
     double dxi, deta;
 } DsGrid;
 
+/* Margin for diffraction around the image of a particle, as an angle in units of lam / D_a:
+ * 3 Airy radii of 1.22 lam / D_a each (first dark ring of a point in focus). Times z it is a
+ * distance on the sensor.
+ * Straight rays give the edge of the blurred disc, but the light also spreads a little beyond it
+ * (faint rings). In focus the disc has radius 0, and the margin is all there is. Without it, a
+ * particle just outside the sensor would be left out although its rings still reach the sensor,
+ * and a particle at the edge of the FFT image would show up partly at the opposite edge.
+ * Why 3: for a sharp particle at the limit, less than 2 % of its light lies beyond the edge, in
+ * rings of at most about 0.2 % of the peak. The rings fade slowly (10 Airy radii would still miss
+ * about 0.5 %), so a larger margin gains little. */
+static const double DS_AIRY_MARGIN = 3.0 * 1.22;
+
 
 // --- Static helper (PRIVATE) ---
 static void ds_banner_print(FILE *out) {
@@ -1099,18 +1111,7 @@ static bool ds_mark_particles_in_view(double z, DsContext *detscat, DsError *err
         return false;
     }
 
-    /* Margin for diffraction: b is the edge of the disc for straight rays, but the light also
-     * spreads a little beyond it (faint rings). Without the margin, a particle whose disc ends
-     * just outside the sensor would be left out although its rings still reach the sensor. In
-     * focus the disc has radius 0, and the margin is all there is.
-     * The rings scale with the Airy radius, 1.22 lam z / D_a (first dark ring of a point in
-     * focus), so the margin is a multiple of it and adapts to the lens, focus and wavelength.
-     * n_airy = 3: for a sharp particle at the limit, less than 2 % of its light would still reach
-     * the sensor, in rings of at most about 0.2 % of the peak. The rings fade slowly (n_airy = 10
-     * would still miss about 0.5 %), so a larger value only adds particles that are hardly
-     * visible. */
-    const double n_airy = 3.0;
-    const double margin = n_airy * 1.22 * lam * z / D_a;
+    const double margin = DS_AIRY_MARGIN * lam * z / D_a;  // diffraction, in m on the sensor
 
     size_t n_out = 0;
     for (size_t j = 0; j < detscat->prt.n_particles; ++j) {
@@ -1152,13 +1153,15 @@ static bool ds_mark_particles_in_view(double z, DsContext *detscat, DsError *err
 /* The phase that goes into the FFT (particle + lens + Fresnel) may change by at most pi between
  * neighboring aperture points; otherwise the particle's image appears in a wrong place (aliasing).
  * With the particle at (X, Y, Z) in the camera frame, R = D_a/2 and the focus distance s:
- *     alpha = max(|X|, |Y|)/Z + R |1/Z - 1/s| <= lam/(2 dxi)
+ *     alpha = max(|X|, |Y|)/Z + R |1/Z - 1/s| + margin <= lam/(2 dxi)
+ * margin: for the diffraction rings around the image, see DS_AIRY_MARGIN.
  * dxi: spacing of the aperture grid in m. Particles out of view are skipped. */
 static bool ds_check_aperture_sampling(double dxi, const DsContext *detscat, DsError *err) {
     const double lam = detscat->cfg.wavelength_nm * DS_CONST_NM2M;
     const double D_a = detscat->cam.intrinsics.f / detscat->cam.f_number;
     const double R = D_a / 2.0;
     const double s = detscat->cfg.focus_distance_m;
+    const double margin = DS_AIRY_MARGIN * lam / D_a;  // diffraction, as an angle
     const double alpha_max = lam / (2.0 * dxi);
 
     double alpha_worst = 0.0;
@@ -1171,7 +1174,8 @@ static bool ds_check_aperture_sampling(double dxi, const DsContext *detscat, DsE
         DsVec3 p;
         ds_transform_point(&p, &detscat->cam.extrinsics, &detscat->prt.particles[j].position);
 
-        double alpha = fmax(fabs(p.x), fabs(p.y)) / p.z + R * fabs(1.0 / p.z - 1.0 / s);
+        double alpha = fmax(fabs(p.x), fabs(p.y)) / p.z + R * fabs(1.0 / p.z - 1.0 / s) +
+                       margin;
         if (alpha > alpha_worst) {
             alpha_worst = alpha;
             j_worst = j;

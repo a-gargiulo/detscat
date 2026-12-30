@@ -106,13 +106,15 @@ add_test(NAME scene_single_wavelength
     WORKING_DIRECTORY ${DS_SINGLE_WL_DIR})
 
 # --- Aperture sampling: oblique_polarized with the focus moved to 0.5 m, so that both the angle
-# and the defocus count (182 points without the defocus). Particle 2 is the worst, not the first
-# one that fails. 196 is the smallest grid for which the exact phase (square root not expanded)
-# changes by at most pi between neighboring points; computed separately with NumPy.
+# and the defocus count (190 points without the defocus). Particle 2 is the worst, not the first
+# one that fails. Computed separately with NumPy from the exact phase (square root not expanded),
+# which may change by at most pi between neighboring points: 195.5 points, or 202.8 with the margin
+# for diffraction (3 Airy radii: 7.32 points). The formula in the code is slightly on the safe side,
+# 203.02, so it asks for 204. Without the margin, 203 points would be accepted.
 set(DS_SAMPLING_DIR ${CMAKE_CURRENT_BINARY_DIR}/scenes/aperture_sampling)
 file(READ scenes/oblique_polarized/scene.cfg DS_CFG_TEXT)
 string(REGEX REPLACE "focus_distance_m +=[^\n]*" "focus_distance_m = 0.5" DS_CFG_TEXT "${DS_CFG_TEXT}")
-foreach(M 100 195 196)
+foreach(M 100 203 204)
     string(REGEX REPLACE "aperture_grid_size +=[^\n]*" "aperture_grid_size = ${M}"
            DS_CFG_M "${DS_CFG_TEXT}")
     file(WRITE ${DS_SAMPLING_DIR}/${M}/scene.cfg "${DS_CFG_M}")
@@ -120,10 +122,10 @@ foreach(M 100 195 196)
         COMMAND $<TARGET_FILE:detscat_cli> -o ${DS_SAMPLING_DIR}/${M} ${DS_SAMPLING_DIR}/${M}/scene.cfg
         WORKING_DIRECTORY ${PROJECT_SOURCE_DIR})
 endforeach()
-foreach(M 100 195)
+foreach(M 100 203)
     set_tests_properties(scene_aperture_sampling_${M} PROPERTIES
         PASS_REGULAR_EXPRESSION
-        "too coarse for particle 2 at .* use aperture_grid_size >= 196 \\(now ${M}\\)")
+        "too coarse for particle 2 at .* use aperture_grid_size >= 204 \\(now ${M}\\)")
 endforeach()
 
 # --- Error path: camera turned around, so that all particles are behind the lens.
