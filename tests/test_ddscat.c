@@ -2,6 +2,7 @@
 
 #include "detscat.h"
 #include "ds_ddscat.h"
+#include "ds_math.h"
 
 #include <complex.h>
 #include <math.h>

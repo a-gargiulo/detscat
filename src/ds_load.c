@@ -3,6 +3,7 @@
 #include "ds_cfg.h"
 #include "ds_ddscat.h"
 #include "ds_error.h"
+#include "ds_math.h"
 #include "ds_parser.h"
 #include "ds_prt.h"
 

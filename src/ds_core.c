@@ -19,7 +19,6 @@
 #include <fftw3.h>
 
 #include <assert.h>
-#include <omp.h>
 #include <math.h>
 #include <stdbool.h>
 #include <stddef.h>

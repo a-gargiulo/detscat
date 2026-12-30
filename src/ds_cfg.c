@@ -6,9 +6,9 @@
 #include "ds_limits.h"
 #include "ds_str.h"
 
+#include <assert.h>
 #include <stdbool.h>
 #include <stddef.h>
-#include <stdlib.h>
 
 // --- Internal helpers (SHARED) ---
 bool ds_cfg_init(DsConfig *cfg, DsError *err) {

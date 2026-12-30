@@ -5,6 +5,7 @@
 #include <math.h>
 #include <stdbool.h>
 #include <stddef.h>
+#include <stdio.h>
 
 static void test_image_distance_known_values(void);
 static void test_image_distance_rejects_invalid(void);

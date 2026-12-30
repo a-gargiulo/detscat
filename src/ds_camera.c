@@ -12,8 +12,6 @@
 #include <assert.h>
 #include <stdbool.h>
 #include <math.h>
-#include <stdlib.h>
-#include <stdio.h>
 
 // --- Public API ---
 bool ds_camera_init(DsCamera *cam, const DsConfig *cfg, const DsTransform *glob_t, DsError *err) {

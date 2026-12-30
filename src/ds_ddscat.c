@@ -2,7 +2,10 @@
 
 #include "detscat.h"
 #include "ds_error.h"
+#include "ds_math.h"
+#include "ds_str.h"
 
+#include <assert.h>
 #include <complex.h>
 #include <math.h>
 #include <stdbool.h>

@@ -4,6 +4,7 @@
 #include "ds_prt.h"
 
 #include <assert.h>
+#include <stddef.h>
 
 void ds_transform_point(DsVec3 *out, const DsTransform *T, const DsVec3 *p) {
     assert(out && T && p);

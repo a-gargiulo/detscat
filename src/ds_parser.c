@@ -69,6 +69,7 @@
 #include "ds_base.h"
 
 #include "ds_cfg.h"
+#include "ds_ddscat.h"
 #include "ds_limits.h"
 #include "ds_math.h"
 #include "ds_prt.h"

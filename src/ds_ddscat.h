@@ -9,8 +9,6 @@
 #include "ds_math.h"
 #include "ds_str.h"
 
-struct DsPrt;
-
 typedef double DsPlane[4];
 
 typedef struct {

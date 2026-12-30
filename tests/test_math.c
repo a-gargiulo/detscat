@@ -4,8 +4,10 @@
 
 #include <complex.h>
 #include <float.h>
+#include <math.h>
 #include <stddef.h>
 #include <stdint.h>
+#include <stdio.h>
 
 static void test_cvec3_vdot_known_value(void);
 static void test_cvec3_vdot_self_is_norm_squared(void);

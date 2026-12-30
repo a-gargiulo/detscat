@@ -1,6 +1,7 @@
 #include "ds_math.h"
 
 #include <assert.h>
+#include <complex.h>
 #include <stdbool.h>
 #include <math.h>
 #include <stddef.h>

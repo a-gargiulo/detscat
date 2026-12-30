@@ -1,14 +1,10 @@
 #include "ds_prt.h"
 
-#include "detscat.h"
-
-#include "ds_error.h"
 #include "ds_str.h"
 
 #include <stddef.h>
 #include <stdlib.h>
 #include <string.h>
-#include <math.h>
 
 
 // --- Internal helpers (PRIVATE) ---
