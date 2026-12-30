@@ -207,6 +207,16 @@ if(Python3_Interpreter_FOUND AND NOT DS_NUMPY_MISSING)
             --out ${CMAKE_CURRENT_BINARY_DIR}/scenes/position_off_axis
         WORKING_DIRECTORY ${PROJECT_SOURCE_DIR})
 
+    # Defocus: size of the blurred disc 5 mm in front of and 4 mm behind the plane in focus, and of
+    # the sharp spot in it. Fails for a parabolic lens phase, which does not fit the exact
+    # distances of the incoming wave (spherical aberration: discs 4 % too small and too large).
+    add_test(NAME defocus
+        COMMAND ${Python3_EXECUTABLE} ${PROJECT_SOURCE_DIR}/scripts/defocus_test.py
+            --detscat $<TARGET_FILE:detscat_cli>
+            --scene tests/scenes/defocus
+            --out ${CMAKE_CURRENT_BINARY_DIR}/scenes/defocus
+        WORKING_DIRECTORY ${PROJECT_SOURCE_DIR})
+
     # off_axis moved away from the world origin: compared with the references of off_axis.
     # Looser tolerance: round-off of positions near 1 m times k = 1.2e7 rad/m.
     add_test(NAME scene_off_axis_shifted

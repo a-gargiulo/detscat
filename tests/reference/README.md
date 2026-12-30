@@ -15,7 +15,10 @@ Debug and Release builds on one machine.
   camera translation was removed from the aperture field: a constant 0.6 (V/m) less in its
   camera-z component, nothing else. Regenerated when Eq. (11) replaced the far-field shortcut
   for the whole cloud: every particle has its own distance and direction (field up to 72 %,
-  intensity up to 1 % different; `single_on_axis` only by round-off).
+  intensity up to 1 % different; `single_on_axis` only by round-off). Regenerated when the
+  lens phase got the full square root on the particle side instead of Goodman's parabola (no
+  spherical aberration): intensity up to 24 % of its maximum different (`three_depths`; 7 % in
+  the other two), aperture field unchanged.
 - `before_fixes/`: the behaviour before any Phase 1 fix, kept for comparison until the end of
   Phase 1, then deleted. Computed with the misaligned `.fml` tables, so it was never correct.
 

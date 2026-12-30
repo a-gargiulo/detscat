@@ -1140,11 +1140,12 @@ static bool ds_check_aperture_sampling(double dxi, const DsContext *detscat, DsE
 /* From the field at the aperture to the intensity on the sensor plane: lens, Fresnel phase, FFT
  * (Goodman's Fresnel transform, applied to each field component separately).
  * E_a: 3 * M_tot values in V/m (camera axes); XI, ETA: aperture points in m.
- * f: focal length, z: distance from the lens to the sensor, lam: wavelength, all in m.
+ * lam: wavelength, s: distance from the lens to the plane in focus, along the camera axis,
+ * z: distance from the lens to the sensor, all in m.
  * intensity: N_tot values, sum of |E|^2 over the components in V^2/m^2. */
 static bool ds_optics_propagate(double *intensity, const double complex *E_a,
                                 const double *XI, const double *ETA, const DsGrid *grid,
-                                double lam, double f, double z, DsError *err) {
+                                double lam, double s, double z, DsError *err) {
     const size_t M_x = grid->M_x, M_y = grid->M_y;
     const size_t N_x = grid->N_x, N_y = grid->N_y;
     const double dxi = grid->dxi, deta = grid->deta;
@@ -1168,11 +1169,19 @@ static bool ds_optics_propagate(double *intensity, const double complex *E_a,
         goto cleanup;
     }
 
-    // Lens (lp) and Fresnel phase to the sensor (qp)
+    /* Lens (lp), Eq. (14) of docs/notes/geometry_and_grids, and Fresnel phase to the sensor (qp).
+     * Each side of the lens removes the curvature in the form in which the code has it:
+     * - particle side: the full square root, because the incoming wave has it too (exact distances
+     *   rho_j in Eq. (11)). Goodman's parabola, -k r^2/(2f), would leave spherical aberration.
+     * - sensor side: the parabola, because the Fresnel phase qp is one. The two cancel; both are
+     *   kept so that each line is one physical step. */
+    const double k = 2.0 * DS_PI / lam;
     for (size_t i = 0; i < M_tot; ++i) {
-        double qp = DS_PI  * (XI[i] * XI[i] + ETA[i] * ETA[i]) / (lam * z);
-        double lp = - DS_PI  * (XI[i] * XI[i] + ETA[i] * ETA[i]) /
-                    (lam * f);
+        const double r2 = XI[i] * XI[i] + ETA[i] * ETA[i];
+        const double lp_particle = -k * (sqrt(s * s + r2) - s);
+        const double lp_sensor = -k * r2 / (2.0 * z);
+        const double lp = lp_particle + lp_sensor;
+        const double qp = k * r2 / (2.0 * z);
         double complex exp_qp = cexp(CMPLX(0.0, qp));
         double complex exp_lp = cexp(CMPLX(0.0, lp));
         for (size_t kk = 0; kk < 3; ++kk) {
@@ -1348,7 +1357,7 @@ bool ds_simulation_run(DsContext *detscat, DsError *err) {
     }
 
     if (!ds_optics_propagate(intensity, E_a, XI, ETA, &grid, lam,
-                             detscat->cam.intrinsics.f, z, err)) {
+                             detscat->cfg.focus_distance_m, z, err)) {
         exit_code = false;
         goto cleanup;
     }
