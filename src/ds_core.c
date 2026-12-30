@@ -955,7 +955,7 @@ static void ds_scattered_to_cartesian(DsCVec3 *out, const DsCVec2 *E, double the
 }
 
 
-/* Scattered field on the aperture, Eq. (11), in camera axes: E_a[i + kk * M_tot] is component
+/* Scattered field on the aperture, Eq. (11), of all particles in view, in camera axes: E_a[i + kk * M_tot] is component
  * kk at (XI[i], ETA[i]). Zero outside the pupil. False if a direction is outside its table. */
 static bool ds_aperture_field(double complex *E_a, const double *XI, const double *ETA,
                               size_t M_tot, const DsContext *detscat, DsError *err) {
@@ -1001,6 +1001,8 @@ static bool ds_aperture_field(double complex *E_a, const double *XI, const doubl
         /* Eq. (11): sum over particles, each with its own distance rho and direction */
         DsCVec3 E_s = {0};
         for (size_t j = 0; j < detscat->prt.n_particles; ++j) {
+            if (!detscat->prt.particles[j].in_view) continue;
+
             DsVec3 r_particle = detscat->prt.particles[j].position;
 
             DsVec3 rho_vec;
@@ -1074,11 +1076,84 @@ static bool ds_aperture_field(double complex *E_a, const double *XI, const doubl
     return true;
 }
 
+
+/* Sets in_view for every particle: false if its image misses the sensor completely. With the
+ * particle at (X, Y, Z) in the camera frame, the sensor W x H at the image distance z (in m), the
+ * focus distance s and R = D_a/2, it is in view if
+ *     z |X|/Z <= W/2 + b  and  z |Y|/Z <= H/2 + b,  b = R z |1/Z - 1/s| + margin,
+ * where b is the radius of its (blurred) image. False with an error if a particle is behind the
+ * lens or the sensor size is invalid. */
+static bool ds_mark_particles_in_view(double z, DsContext *detscat, DsError *err) {
+    const double lam = detscat->cfg.wavelength_nm * DS_CONST_NM2M;
+    const double D_a = detscat->cam.intrinsics.f / detscat->cam.f_number;
+    const double R = D_a / 2.0;
+    const double s = detscat->cfg.focus_distance_m;
+    const double W = detscat->cfg.sensor_width_mm * DS_CONST_MM2M;
+    const double H = detscat->cfg.sensor_height_mm * DS_CONST_MM2M;
+
+    if (!isfinite(W) || !isfinite(H) || W <= 0 || H <= 0) {
+        DS_SET_ERROR(err, DS_ERR_RANGE,
+                     "sensor_width_mm (%g) and sensor_height_mm (%g) must be finite and larger "
+                     "than 0",
+                     detscat->cfg.sensor_width_mm, detscat->cfg.sensor_height_mm);
+        return false;
+    }
+
+    /* Margin for diffraction: b is the edge of the disc for straight rays, but the light also
+     * spreads a little beyond it (faint rings). Without the margin, a particle whose disc ends
+     * just outside the sensor would be left out although its rings still reach the sensor. In
+     * focus the disc has radius 0, and the margin is all there is.
+     * The rings scale with the Airy radius, 1.22 lam z / D_a (first dark ring of a point in
+     * focus), so the margin is a multiple of it and adapts to the lens, focus and wavelength.
+     * n_airy = 3: for a sharp particle at the limit, less than 2 % of its light would still reach
+     * the sensor, in rings of at most about 0.2 % of the peak. The rings fade slowly (n_airy = 10
+     * would still miss about 0.5 %), so a larger value only adds particles that are hardly
+     * visible. */
+    const double n_airy = 3.0;
+    const double margin = n_airy * 1.22 * lam * z / D_a;
+
+    size_t n_out = 0;
+    for (size_t j = 0; j < detscat->prt.n_particles; ++j) {
+        DsVec3 p;
+        ds_transform_point(&p, &detscat->cam.extrinsics, &detscat->prt.particles[j].position);
+        if (p.z <= 0) {
+            DS_SET_ERROR(err, DS_ERR_RANGE,
+                         "Particle %zu is behind the camera lens, at (%g, %g, %g) m in the "
+                         "camera frame",
+                         j + 1, p.x, p.y, p.z);
+            return false;
+        }
+
+        const double b = R * z * fabs(1.0 / p.z - 1.0 / s) + margin;
+
+        if (z * fabs(p.x) / p.z <= W / 2.0 + b &&
+            z * fabs(p.y) / p.z <= H / 2.0 + b) {
+            detscat->prt.particles[j].in_view = true;
+        } else {
+            detscat->prt.particles[j].in_view = false;
+            n_out++;
+            ds_log(DS_DEBUG,
+                   "Particle %zu is outside the camera's view, at (%g, %g, %g) m in the camera "
+                   "frame",
+                   j + 1, p.x, p.y, p.z);
+        }
+    }
+
+    if (n_out == detscat->prt.n_particles) {
+        ds_log(DS_WARNING, "All particles are outside the camera's view: the image will be black");
+    } else if (n_out != 0) {
+        ds_log(DS_INFO, "%zu of %zu particles are outside the camera's view and were left out",
+               n_out, detscat->prt.n_particles);
+    }
+
+    return true;
+}
+
 /* The phase that goes into the FFT (particle + lens + Fresnel) may change by at most pi between
  * neighboring aperture points; otherwise the particle's image appears in a wrong place (aliasing).
  * With the particle at (X, Y, Z) in the camera frame, R = D_a/2 and the focus distance s:
  *     alpha = max(|X|, |Y|)/Z + R |1/Z - 1/s| <= lam/(2 dxi)
- * dxi: spacing of the aperture grid in m. */
+ * dxi: spacing of the aperture grid in m. Particles out of view are skipped. */
 static bool ds_check_aperture_sampling(double dxi, const DsContext *detscat, DsError *err) {
     const double lam = detscat->cfg.wavelength_nm * DS_CONST_NM2M;
     const double D_a = detscat->cam.intrinsics.f / detscat->cam.f_number;
@@ -1091,15 +1166,10 @@ static bool ds_check_aperture_sampling(double dxi, const DsContext *detscat, DsE
     DsVec3 p_worst = {0};
 
     for (size_t j = 0; j < detscat->prt.n_particles; ++j) {
+        if (!detscat->prt.particles[j].in_view) continue;
+
         DsVec3 p;
         ds_transform_point(&p, &detscat->cam.extrinsics, &detscat->prt.particles[j].position);
-        if (p.z <= 0) {
-            DS_SET_ERROR(err, DS_ERR_RANGE,
-                         "Particle %zu is behind the camera lens, at (%g, %g, %g) m in the "
-                         "camera frame",
-                         j + 1, p.x, p.y, p.z);
-            return false;
-        }
 
         double alpha = fmax(fabs(p.x), fabs(p.y)) / p.z + R * fabs(1.0 / p.z - 1.0 / s);
         if (alpha > alpha_worst) {
@@ -1263,6 +1333,8 @@ bool ds_simulation_run(DsContext *detscat, DsError *err) {
     }
 
     ds_log(DS_INFO, "Image distance: %g m", z);
+
+    if (!ds_mark_particles_in_view(z, detscat, err)) return false;
 
     const double D_a = detscat->cam.intrinsics.f / detscat->cam.f_number;
 

@@ -137,6 +137,18 @@ add_test(NAME scene_behind_lens_error
 set_tests_properties(scene_behind_lens_error PROPERTIES
     PASS_REGULAR_EXPRESSION "Particle 1 is behind the camera lens")
 
+# --- Error path: sensor size not positive (every particle would be out of view).
+file(READ scenes/in_view/scene.cfg DS_CFG_TEXT)
+string(REGEX REPLACE "sensor_height_mm +=[^\n]*" "sensor_height_mm = 0" DS_CFG_TEXT "${DS_CFG_TEXT}")
+set(DS_SENSOR_DIR ${CMAKE_CURRENT_BINARY_DIR}/scenes/sensor_size)
+file(WRITE ${DS_SENSOR_DIR}/scene.cfg "${DS_CFG_TEXT}")
+add_test(NAME scene_sensor_size_error
+    COMMAND $<TARGET_FILE:detscat_cli> -o ${DS_SENSOR_DIR} ${DS_SENSOR_DIR}/scene.cfg
+    WORKING_DIRECTORY ${PROJECT_SOURCE_DIR})
+set_tests_properties(scene_sensor_size_error PROPERTIES
+    PASS_REGULAR_EXPRESSION
+    "sensor_width_mm \\(1.2\\) and sensor_height_mm \\(0\\) must be finite and larger than 0")
+
 # --- Error path: three_depths with 532.1 nm for particle 2, but 532 nm in the config.
 set(DS_WAVELENGTH_DIR ${CMAKE_CURRENT_BINARY_DIR}/scenes/wavelength_mismatch)
 file(READ scenes/three_depths/particles.dat DS_PRT_TEXT)
@@ -238,6 +250,30 @@ if(Python3_Interpreter_FOUND AND NOT DS_NUMPY_MISSING)
                 --out ${DS_LENS_DIR}
             WORKING_DIRECTORY ${PROJECT_SOURCE_DIR})
     endforeach()
+
+    # Particles out of the camera's view: left out in x, in y and out of focus; kept if only the
+    # disc or the margin for diffraction reaches the sensor.
+    add_test(NAME in_view
+        COMMAND ${Python3_EXECUTABLE} ${PROJECT_SOURCE_DIR}/scripts/in_view_test.py
+            --detscat $<TARGET_FILE:detscat_cli>
+            --scene tests/scenes/in_view
+            --out ${CMAKE_CURRENT_BINARY_DIR}/scenes/in_view
+            --left-out 2 3 5
+        WORKING_DIRECTORY ${PROJECT_SOURCE_DIR})
+
+    # The same with the camera moved 20 mm to the side: nothing in view, black image.
+    file(READ scenes/in_view/scene.cfg DS_CFG_TEXT)
+    string(REGEX REPLACE "camera_center_position_m +=[^\n]*"
+           "camera_center_position_m = [0.02, 0.0, 0.5]" DS_CFG_TEXT "${DS_CFG_TEXT}")
+    set(DS_NONE_DIR ${CMAKE_CURRENT_BINARY_DIR}/scenes/none_in_view)
+    file(WRITE ${DS_NONE_DIR}/scene.cfg "${DS_CFG_TEXT}")
+    add_test(NAME none_in_view
+        COMMAND ${Python3_EXECUTABLE} ${PROJECT_SOURCE_DIR}/scripts/in_view_test.py
+            --detscat $<TARGET_FILE:detscat_cli>
+            --scene ${DS_NONE_DIR}
+            --out ${DS_NONE_DIR}
+            --left-out 1 2 3 4 5 6
+        WORKING_DIRECTORY ${PROJECT_SOURCE_DIR})
 
     # Preview intensity.pgm: upright and not mirrored, like a real photo.
     add_test(NAME preview

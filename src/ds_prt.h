@@ -29,6 +29,7 @@ typedef struct {
     DsPrtOrientation orientation;
     DsVec3 position;
     DsPrtCaseId case_id;
+    bool in_view;  // image reaches the sensor; set by ds_simulation_run
 } DsPrtParticle;
 
 typedef struct {
