@@ -952,7 +952,10 @@ static bool save_pgm(const char* filename, double* intensity, int N_x,
         }
     }
 
-    return fclose(f) == 0;
+    // A failed write, e.g. on a full disk, may only show up in fclose. Close the file in any case.
+    bool ok = !ferror(f);
+    if (fclose(f) != 0) ok = false;
+    return ok;
 }
 
 /* Field components along (theta_hat, phi_hat) to x, y, z. Angles in radians. */
