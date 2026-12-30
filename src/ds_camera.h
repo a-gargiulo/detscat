@@ -42,8 +42,6 @@ bool ds_camera_init(DsCamera *cam, const DsConfig *cfg, const DsTransform *glob_
 
 void ds_camera_free(DsCamera *cam);
 
-int ds_camera_get_pixel_index(int u, int v, const DsImage *img);
-
 /* Thin lens: distance from the lens to the sensor that makes the plane at
  * focus_distance sharp. All lengths in metres. Returns false if there is no
  * real image (focus_distance <= f) or an input is invalid. */

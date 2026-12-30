@@ -270,23 +270,6 @@ static int ds_find_nearest_case_id(DsDdscatCase* cases, int n, double* mean, dou
     return min_index;
 }
 
-// static ComplexVec2 ds_form_input_pol(const DsContext *detscat) {
-//     assert(detscat);
-
-//     DsVec3 eps_inc;
-
-//     DsVec3 a_pol;
-//     if (strcmp(detscat->cfg.polarization_axis.data, "auto") == 0) {
-
-//         eps_inc = (DsVec3){0.0, 1.0, 0.0};
-//     } else {
-        
-//     }
-
-
-// }
-
-
 // --- Public API ---
 bool ds_init(DsError *err) {
     (void)err;  /* no failure modes yet; kept so callers handle errors from the start */
