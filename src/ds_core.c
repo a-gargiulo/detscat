@@ -915,22 +915,6 @@ static void ds_fftshift2D(fftw_complex* data, int N_x, int N_y) {
     free(tmp);
 }
 
-
-// static void save_pgm(const char* filename, double* I, int N_x, int N_y) {
-//     double I_max = 0.0;
-//     for (int i = 0; i < N_x*N_y; ++i) if (I[i] > I_max) I_max = I[i];
-
-//     FILE *f = fopen(filename, "wb");
-//     fprintf(f, "P5\n%d %d\n255\n", N_x, N_y);
-//     for (int i = 0; i < N_x*N_y; ++i) {
-//         uint8_t val = (uint8_t)(255.0 * sqrt(I[i]/I_max)); // sqrt for better dynamic range
-//         fwrite(&val, 1, 1, f);
-//     }
-//     fclose(f);
-// }
-
-
-
 static bool save_pgm(const char* filename, double* intensity, int N_x,
                      int N_y) {
     // Find maximum intensity for normalization
