@@ -47,9 +47,4 @@ void ds_camera_free(DsCamera *cam);
  * real image (focus_distance <= f) or an input is invalid. */
 bool ds_camera_image_distance(double *out, double f, double focus_distance);
 
-// void ds_camera_pixel_coordinate_to_world(DsVec3 *p, int u, int v, const DsCamera *cam);
-
-// void ds_camera_pixel_observation_direction(const DsCamera *camera,
-//                                                 DsVec3 *d, int u, int v);
-
 #endif  // DS_CAMERA_H
