@@ -239,7 +239,7 @@ if(Python3_Interpreter_FOUND AND NOT DS_NUMPY_MISSING)
             WORKING_DIRECTORY ${PROJECT_SOURCE_DIR})
     endforeach()
 
-    # Preview test.pgm: upright and not mirrored, like a real photo.
+    # Preview intensity.pgm: upright and not mirrored, like a real photo.
     add_test(NAME preview
         COMMAND ${Python3_EXECUTABLE} ${PROJECT_SOURCE_DIR}/scripts/preview_test.py
             --detscat $<TARGET_FILE:detscat_cli>

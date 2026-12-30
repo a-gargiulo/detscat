@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Check that the preview test.pgm looks like a real photo: upright and not mirrored.
+"""Check that the preview intensity.pgm looks like a real photo: upright and not mirrored.
 
     preview_test.py --detscat build/detscat --scene tests/scenes/<name> --out <folder>
 
 The scene has one particle in focus, up and to the right of the camera axis. Its spot must be at
-the top right of test.pgm, at the distance from the center given by the magnification z/s.
+the top right of intensity.pgm, at the distance from the center given by the magnification z/s.
 "Up" and "right" are worked out here from the world axes, not with the camera axes of the code:
 up is world y, right is what somebody behind the camera sees on their right. The image on the
 sensor (intensity.npy) is rotated by 180 degrees. Run it from the repository root (ctest does).
@@ -67,7 +67,7 @@ def main() -> int:
     assert to_right > 10 * dx and to_top > 10 * dy, "particle must be up and to the right"
 
     try:
-        image = read_pgm(args.out / "test.pgm")
+        image = read_pgm(args.out / "intensity.pgm")
     except ValueError as e:
         print(f"FAIL {e}")
         return 1

@@ -32,5 +32,5 @@ cmake -S . -B build && cmake --build build -j
 cd build && ./detscat ../examples/basic/detscat.cfg
 ```
 
-The image is written to `build/test.pgm`, oriented like a photo taken by the
+The image is written to `build/intensity.pgm`, oriented like a photo taken by the
 camera. It shows five sharp spots close to a horizontal line through the center.

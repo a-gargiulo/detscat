@@ -1378,7 +1378,7 @@ bool ds_simulation_run(DsContext *detscat, DsError *err) {
 
     // quick check
     DsStr pgm_path;
-    if (!ds_output_path(&pgm_path, detscat, "test.pgm", err)) {
+    if (!ds_output_path(&pgm_path, detscat, "intensity.pgm", err)) {
         exit_code = false;
         goto cleanup;
     }
