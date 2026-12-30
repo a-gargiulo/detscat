@@ -33,6 +33,22 @@ def read_pgm(path):
     return np.frombuffer(pixels, np.uint8).reshape(n_y, n_x)
 
 
+def image_offset(cfg):
+    """Where the only particle of the scene appears in a real photo: distance to the right of and
+    above the center, in m on the sensor."""
+    f, s = float(cfg["focal_length_mm"]) * 1e-3, float(cfg["focus_distance_m"])
+    z = f * s / (s - f)
+    forward = np.array(cfg["camera_direction"]) / np.linalg.norm(cfg["camera_direction"])
+    right = np.cross(forward, [0.0, 1.0, 0.0])
+    right /= np.linalg.norm(right)
+    up = np.cross(right, forward)
+
+    _, _, r = read_particles(pathlib.Path(cfg["particles_definition_file"]))
+    assert len(r) == 1, "one particle only"
+    p = r[0] - np.array(cfg["camera_center_position_m"])
+    return tuple(z * (p @ e) / (p @ forward) for e in (right, up))
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--detscat", required=True, type=pathlib.Path)
@@ -52,18 +68,7 @@ def main() -> int:
         return 1
     dx, dy = map(float, spacing.groups())
 
-    cfg = read_cfg(scene_cfg)
-    f, s = float(cfg["focal_length_mm"]) * 1e-3, float(cfg["focus_distance_m"])
-    z = f * s / (s - f)
-    forward = np.array(cfg["camera_direction"]) / np.linalg.norm(cfg["camera_direction"])
-    right = np.cross(forward, [0.0, 1.0, 0.0])
-    right /= np.linalg.norm(right)
-    up = np.cross(right, forward)
-
-    _, _, r = read_particles(pathlib.Path(cfg["particles_definition_file"]))
-    assert len(r) == 1, "one particle only"
-    p = r[0] - np.array(cfg["camera_center_position_m"])
-    to_right, to_top = (z * (p @ e) / (p @ forward) for e in (right, up))
+    to_right, to_top = image_offset(read_cfg(scene_cfg))
     assert to_right > 10 * dx and to_top > 10 * dy, "particle must be up and to the right"
 
     try:

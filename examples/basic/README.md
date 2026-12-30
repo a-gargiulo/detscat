@@ -32,5 +32,10 @@ cmake -S . -B build && cmake --build build -j
 cd build && ./detscat ../examples/basic/detscat.cfg
 ```
 
-The image is written to `build/intensity.pgm`, oriented like a photo taken by the
-camera. It shows five sharp spots close to a horizontal line through the center.
+Two images are written to `build/`, both oriented like a photo taken by the camera:
+
+- `image.pgm`: the camera image, with the pixels of the sensor (1280 x 800 pixels of
+  28 um, 35.8 mm x 22.4 mm). It shows five small spots close to a horizontal line
+  through the center, only a few pixels wide: zoom in.
+- `intensity.pgm`: the light on the sensor before it is divided into pixels, on the
+  finer grid of the calculation (2000 x 2000 points of 2.1 um, the central 4.3 mm).

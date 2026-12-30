@@ -39,7 +39,7 @@ typedef struct {
     int            fft_grid_size;       // zero-padded FFT grid, N_x = N_y
 
     // Output
-    bool           write_fields;  // aperture_field.npy, intensity.npy
+    bool           write_fields;  // aperture_field.npy, intensity.npy, image.npy
 
 } DsConfig;
 

@@ -959,6 +959,19 @@ static bool save_pgm(const char *filename, const double *values, int N_x, int N_
     return ok;
 }
 
+/* Write values as the preview <output folder>/<name>, see save_pgm. Sets err if it fails. */
+static bool ds_write_preview(const DsContext *detscat, const char *name, const double *values,
+                             int N_x, int N_y, bool rotate, DsError *err) {
+    DsStr path;
+    if (!ds_output_path(&path, detscat, name, err)) return false;
+
+    bool ok = save_pgm(path.data, values, N_x, N_y, rotate);
+    if (!ok) DS_SET_ERROR(err, DS_ERR_IO, "Could not write '%s'", path.data);
+
+    ds_str_free(&path);
+    return ok;
+}
+
 /* Field components along (theta_hat, phi_hat) to x, y, z. Angles in radians. */
 static void ds_scattered_to_cartesian(DsCVec3 *out, const DsCVec2 *E, double theta,
                                       double phi) {
@@ -1318,6 +1331,104 @@ cleanup:
     return exit_code;
 }
 
+/* Length of the overlap of the intervals [a0, a1] and [b0, b1]; 0 if they do not overlap */
+static double ds_interval_overlap(double a0, double a1, double b0, double b1) {
+    double overlap = fmin(a1, b1) - fmax(a0, b0);
+    return (overlap < 0) ? 0.0 : overlap;
+}
+
+/* Convert value to an array index, limited to 0 ... n - 1 (n = number of elements, must be > 0).
+ * The limits are applied before the conversion, because converting a negative double to size_t is
+ * undefined. */
+static size_t ds_clamp_index(double value, size_t n) {
+    if (value < 0) {
+        return 0;
+    } else if (value > n - 1) {
+        return n - 1;
+    } else {
+        return (size_t)value;
+    }
+}
+
+/* Energy in J on every sensor pixel, upright like a photo: image[v * width + u], v = 0 at the top.
+ *
+ * intensity is |E|^2 in V^2/m^2 on the FFT grid with spacing dx, dy (m), upside down as on the real
+ * sensor. It is taken as constant within an FFT point, and its light is divided among the pixels by
+ * the area they share. Light outside the sensor is left out; pixels outside the FFT grid stay 0.
+ * image must hold width * height zeros on entry. */
+static void ds_sensor_image(double *image, const double *intensity, const DsGrid *grid,
+                            double dx, double dy, const DsContext *detscat) {
+    const double p_x = detscat->cam.intrinsics.p_x;
+    const double p_y = detscat->cam.intrinsics.p_y;
+    const double c_x = detscat->cam.intrinsics.c_x;
+    const double c_y = detscat->cam.intrinsics.c_y;
+    const size_t width = (size_t)detscat->cam.image.width;
+    const size_t height = (size_t)detscat->cam.image.height;
+
+    /* |E|^2 (V^2/m^2) to energy per area (J/m^2): 1/2 c eps0 |E|^2 is the power per area, times the
+     * pulse length. Reverses ds_model_calculate_field_strength, so the pulse length cancels out. */
+    const double to_J_per_m2 = 0.5 * DS_CONST_C_M_S * DS_CONST_EPS0_F_M *
+                               detscat->cfg.pulse_width_ns * DS_CONST_NS2S;
+
+    for (size_t j = 0; j < grid->N_y; ++j) {
+        /* Edges of the FFT point in y (m), and the first and last pixel row it touches */
+        const double y0 = ((double)j - grid->N_y / 2) * dy - dy / 2.0;
+        const double y1 = y0 + dy;
+        const size_t row_first = ds_clamp_index(floor(y0 / p_y + c_y + 0.5), height);
+        const size_t row_last = ds_clamp_index(floor(y1 / p_y + c_y + 0.5), height);
+
+        for (size_t i = 0; i < grid->N_x; ++i) {
+            /* The same in x: edges of the FFT point, first and last pixel column */
+            const double x0 = ((double)i - grid->N_x / 2) * dx - dx / 2.0;
+            const double x1 = x0 + dx;
+            const size_t col_first = ds_clamp_index(floor(x0 / p_x + c_x + 0.5), width);
+            const size_t col_last = ds_clamp_index(floor(x1 / p_x + c_x + 0.5), width);
+
+            const double energy_per_area = intensity[j * grid->N_x + i] * to_J_per_m2;
+
+            for (size_t v = row_first; v <= row_last; ++v) {
+                /* Edges of pixel row v (m), and its overlap with the FFT point */
+                const double v0 = (v - c_y - 0.5) * p_y;
+                const double v1 = (v - c_y + 0.5) * p_y;
+                const double overlap_y = ds_interval_overlap(y0, y1, v0, v1);
+
+                for (size_t u = col_first; u <= col_last; ++u) {
+                    /* The same for pixel column u */
+                    const double u0 = (u - c_x - 0.5) * p_x;
+                    const double u1 = (u - c_x + 0.5) * p_x;
+                    const double overlap_x = ds_interval_overlap(x0, x1, u0, u1);
+
+                    /* Turn by 180 degrees: first and last swap in both directions */
+                    const size_t idx = (height - 1 - v) * width + (width - 1 - u);
+                    image[idx] += energy_per_area * overlap_x * overlap_y;
+                }
+            }
+        }
+    }
+}
+
+/* Log the size of the FFT image and of the camera image, and warn if the FFT points (dx, dy in m) are
+ * larger than the sensor pixels */
+static void ds_log_image_sizes(const DsGrid *grid, double dx, double dy, const DsContext *detscat) {
+    const double p_x = detscat->cam.intrinsics.p_x;
+    const double p_y = detscat->cam.intrinsics.p_y;
+    const int width = detscat->cam.image.width;
+    const int height = detscat->cam.image.height;
+
+    ds_log(DS_INFO, "FFT image: %.4g mm x %.4g mm, %zu x %zu points of %.4g um x %.4g um",
+           grid->N_x * dx * 1e3, grid->N_y * dy * 1e3, grid->N_x, grid->N_y, dx * 1e6, dy * 1e6);
+    ds_log(DS_INFO, "Camera image: %.4g mm x %.4g mm, %d x %d pixels of %.4g um x %.4g um",
+           width * p_x * 1e3, height * p_y * 1e3, width, height, p_x * 1e6, p_y * 1e6);
+
+    /* dx and dy are proportional to 1 / fft_grid_size */
+    const double ratio = fmax(dx / p_x, dy / p_y);
+    if (ratio > 1.0) {
+        ds_log(DS_WARNING,
+               "The FFT points are larger than the sensor pixels, so the camera image is coarser than "
+               "its pixels: use fft_grid_size >= %.0f (now %zu)", ceil(ratio * grid->N_x), grid->N_x);
+    }
+}
+
 bool ds_simulation_run(DsContext *detscat, DsError *err) {
     assert(detscat);
 
@@ -1368,6 +1479,7 @@ bool ds_simulation_run(DsContext *detscat, DsError *err) {
     const double dx = lam * z / (N_x * dxi);
     const double dy = lam * z / (N_y * deta);
     ds_log(DS_INFO, "Image spacing: dx = %g m, dy = %g m", dx, dy);
+    ds_log_image_sizes(&grid, dx, dy, detscat);
 
     const size_t M_tot = M_x * M_y;
     const size_t N_tot = N_x * N_y;
@@ -1378,6 +1490,7 @@ bool ds_simulation_run(DsContext *detscat, DsError *err) {
     double *XI = NULL, *ETA = NULL;
     double complex *E_a = NULL;
     double *intensity = NULL;
+    double *image = NULL;
 
     XI = calloc(M_tot, sizeof(double));
     ETA = calloc(M_tot, sizeof(double));
@@ -1399,7 +1512,15 @@ bool ds_simulation_run(DsContext *detscat, DsError *err) {
     intensity = calloc(N_tot, sizeof(double));
     if (!intensity) {
         DS_SET_ERROR(err, DS_ERR_MEMORY,
-                          "Could not allocate memory for the image");
+                          "Could not allocate memory for the image-plane intensity");
+        exit_code = false;
+        goto cleanup;
+    }
+
+    image = calloc((size_t)detscat->cam.image.width * detscat->cam.image.height, sizeof(double));
+    if (!image) {
+        DS_SET_ERROR(err, DS_ERR_MEMORY,
+                          "Could not allocate memory for the sensor image");
         exit_code = false;
         goto cleanup;
     }
@@ -1421,7 +1542,8 @@ bool ds_simulation_run(DsContext *detscat, DsError *err) {
         goto cleanup;
     }
 
-    // obtain pixels
+    // Energy on every sensor pixel, upright
+    ds_sensor_image(image, intensity, &grid, dx, dy, detscat);
 
     if (detscat->cfg.write_fields) {
         DsStr path;
@@ -1448,19 +1570,28 @@ bool ds_simulation_run(DsContext *detscat, DsError *err) {
             exit_code = false;
             goto cleanup;
         }
+
+        if (!ds_output_path(&path, detscat, "image.npy", err)) {
+            exit_code = false;
+            goto cleanup;
+        }
+        ok = ds_npy_write(path.data, DS_NPY_F64, 2,
+                          (size_t[]){detscat->cam.image.height, detscat->cam.image.width},
+                          image, err);
+        ds_str_free(&path);
+        if (!ok) {
+            exit_code = false;
+            goto cleanup;
+        }
     }
 
-    // quick check
-    DsStr pgm_path;
-    if (!ds_output_path(&pgm_path, detscat, "intensity.pgm", err)) {
+    // Previews, both upright; stop at the first one that cannot be written
+    if (!ds_write_preview(detscat, "intensity.pgm", intensity, N_x, N_y, true, err) ||
+        !ds_write_preview(detscat, "image.pgm", image, detscat->cam.image.width,
+                          detscat->cam.image.height, false, err)) {
         exit_code = false;
         goto cleanup;
     }
-    if (!save_pgm(pgm_path.data, intensity, N_x, N_y, true)) {
-        DS_SET_ERROR(err, DS_ERR_IO, "Could not write '%s'", pgm_path.data);
-        exit_code = false;
-    }
-    ds_str_free(&pgm_path);
 
     goto cleanup;
 
@@ -1468,5 +1599,6 @@ cleanup:
     free(XI); free(ETA);
     free(E_a);
     free(intensity);
+    free(image);
     return exit_code;
 }

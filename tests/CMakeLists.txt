@@ -289,6 +289,18 @@ if(Python3_Interpreter_FOUND AND NOT DS_NUMPY_MISSING)
             --left-out 1 2 3 4 5 6
         WORKING_DIRECTORY ${PROJECT_SOURCE_DIR})
 
+    # Camera image: energy on every sensor pixel, total energy, orientation, image.pgm.
+    # preview: pixels larger than the FFT points, sensor larger than the FFT image. in_view: the
+    # other way round for both. no_light: all black.
+    foreach(scene preview in_view no_light)
+        add_test(NAME sensor_${scene}
+            COMMAND ${Python3_EXECUTABLE} ${PROJECT_SOURCE_DIR}/scripts/sensor_test.py
+                --detscat $<TARGET_FILE:detscat_cli>
+                --scene tests/scenes/${scene}
+                --out ${CMAKE_CURRENT_BINARY_DIR}/scenes/sensor_${scene}
+            WORKING_DIRECTORY ${PROJECT_SOURCE_DIR})
+    endforeach()
+
     # Preview intensity.pgm: upright and not mirrored, like a real photo.
     add_test(NAME preview
         COMMAND ${Python3_EXECUTABLE} ${PROJECT_SOURCE_DIR}/scripts/preview_test.py
