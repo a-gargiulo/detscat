@@ -151,6 +151,18 @@ set_tests_properties(scene_sensor_size_error PROPERTIES
     PASS_REGULAR_EXPRESSION
     "sensor_width_mm \\(1.2\\) and sensor_height_mm \\(0\\) must be finite and larger than 0")
 
+# --- Error path: a sensor resolution missing in the config, which leaves it at 0.
+file(READ scenes/in_view/scene.cfg DS_CFG_TEXT)
+string(REGEX REPLACE "sensor_resolution_y_px +=[^\n]*\n" "" DS_CFG_TEXT "${DS_CFG_TEXT}")
+set(DS_SENSOR_DIR ${CMAKE_CURRENT_BINARY_DIR}/scenes/sensor_resolution)
+file(WRITE ${DS_SENSOR_DIR}/scene.cfg "${DS_CFG_TEXT}")
+add_test(NAME scene_sensor_resolution_error
+    COMMAND $<TARGET_FILE:detscat_cli> -o ${DS_SENSOR_DIR} ${DS_SENSOR_DIR}/scene.cfg
+    WORKING_DIRECTORY ${PROJECT_SOURCE_DIR})
+set_tests_properties(scene_sensor_resolution_error PROPERTIES
+    PASS_REGULAR_EXPRESSION
+    "sensor_resolution_x_px \\(1280\\) and sensor_resolution_y_px \\(0\\) must be larger than 0")
+
 # --- Error path: three_depths with 532.1 nm for particle 2, but 532 nm in the config.
 set(DS_WAVELENGTH_DIR ${CMAKE_CURRENT_BINARY_DIR}/scenes/wavelength_mismatch)
 file(READ scenes/three_depths/particles.dat DS_PRT_TEXT)

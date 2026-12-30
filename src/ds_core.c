@@ -1096,7 +1096,7 @@ static bool ds_aperture_field(double complex *E_a, const double *XI, const doubl
  * focus distance s and R = D_a/2, it is in view if
  *     z |X|/Z <= W/2 + b  and  z |Y|/Z <= H/2 + b,  b = R z |1/Z - 1/s| + margin,
  * where b is the radius of its (blurred) image. False with an error if a particle is behind the
- * lens or the sensor size is invalid. */
+ * lens. */
 static bool ds_mark_particles_in_view(double z, DsContext *detscat, DsError *err) {
     const double lam = detscat->cfg.wavelength_nm * DS_CONST_NM2M;
     const double D_a = detscat->cam.intrinsics.f / detscat->cam.f_number;
@@ -1104,14 +1104,6 @@ static bool ds_mark_particles_in_view(double z, DsContext *detscat, DsError *err
     const double s = detscat->cfg.focus_distance_m;
     const double W = detscat->cfg.sensor_width_mm * DS_CONST_MM2M;
     const double H = detscat->cfg.sensor_height_mm * DS_CONST_MM2M;
-
-    if (!isfinite(W) || !isfinite(H) || W <= 0 || H <= 0) {
-        DS_SET_ERROR(err, DS_ERR_RANGE,
-                     "sensor_width_mm (%g) and sensor_height_mm (%g) must be finite and larger "
-                     "than 0",
-                     detscat->cfg.sensor_width_mm, detscat->cfg.sensor_height_mm);
-        return false;
-    }
 
     const double margin = DS_AIRY_MARGIN * lam * z / D_a;  // diffraction, in m on the sensor
 

@@ -47,6 +47,24 @@ bool ds_camera_init(DsCamera *cam, const DsConfig *cfg, const DsTransform *glob_
 
     // Camera intrinsics
     cam->intrinsics.f = cfg->focal_length_mm * DS_CONST_MM2M;
+
+    if (cfg->sensor_resolution_x_px <= 0 || cfg->sensor_resolution_y_px <= 0) {
+        DS_SET_ERROR(err, DS_ERR_RANGE,
+                     "sensor_resolution_x_px (%d) and sensor_resolution_y_px (%d) must be "
+                     "larger than 0",
+                     cfg->sensor_resolution_x_px, cfg->sensor_resolution_y_px);
+        return false;
+    }
+
+    if (!isfinite(cfg->sensor_width_mm) || !isfinite(cfg->sensor_height_mm) ||
+        cfg->sensor_width_mm <= 0 || cfg->sensor_height_mm <= 0) {
+        DS_SET_ERROR(err, DS_ERR_RANGE,
+                     "sensor_width_mm (%g) and sensor_height_mm (%g) must be finite and larger "
+                     "than 0",
+                     cfg->sensor_width_mm, cfg->sensor_height_mm);
+        return false;
+    }
+
     cam->intrinsics.p_x = cfg->sensor_width_mm * DS_CONST_MM2M / cfg->sensor_resolution_x_px;
     cam->intrinsics.p_y = cfg->sensor_height_mm * DS_CONST_MM2M / cfg->sensor_resolution_y_px;
 
