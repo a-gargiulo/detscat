@@ -68,6 +68,13 @@ typedef struct {
  * about 0.5 %), so a larger margin gains little. */
 static const double DS_AIRY_MARGIN = 3.0 * 1.22;
 
+/* Largest x * delta without a warning, with the size parameter x = 2 pi a / lam and the largest gap
+ * delta between the angles of a DDSCAT table (rad). The scattered light changes with angle over
+ * about 1/x, so linear interpolation is wrong by about (x delta)^2 / 8 halfway between two angles,
+ * the worst place: 3 % of the field at 0.5, and up to twice that, 6 %, of the intensity. This is an
+ * estimate, not a strict limit: near a dark direction the relative error can be larger. */
+static const double DS_TABLE_SPACING_MAX = 0.5;
+
 
 // --- Static helper (PRIVATE) ---
 static void ds_banner_print(FILE *out) {
@@ -1311,6 +1318,77 @@ static void ds_log_image_sizes(const DsGrid *grid, double dx, double dy, const D
     }
 }
 
+/* Largest gap between neighboring angles in a DDSCAT table, in degrees: dtheta over all planes, dphi
+ * between the planes. 0 if there is only one angle, because nothing is interpolated then. The
+ * angles must be sorted in increasing order. */
+static void ds_table_max_spacing(const DsDdscatFml *fml, double *dtheta, double *dphi) {
+    *dphi = 0.0;
+    for (size_t i = 1; i < fml->n_fmats; ++i) {
+        *dphi = fmax(*dphi, fml->fmats[i].phi - fml->fmats[i - 1].phi);
+    }
+
+    *dtheta = 0.0;
+    for (size_t i = 0; i < fml->n_fmats; ++i) {
+        const double *theta = fml->fmats[i].theta;
+        for (size_t j = 1; j < fml->fmats[i].n_theta; ++j) {
+            *dtheta = fmax(*dtheta, theta[j] - theta[j - 1]);
+        }
+    }
+}
+
+/* Logs how well the angles of the DDSCAT tables resolve the scattered light: the largest x * delta of
+ * all particles in view, with the size parameter x = 2 pi a / lam and the largest gap delta of the
+ * particle's table (rad). Warns above DS_TABLE_SPACING_MAX. Only a warning, because the image is less
+ * accurate, but not meaningless. */
+static void ds_check_table_spacing(const DsContext *detscat) {
+    const double lam = detscat->cfg.wavelength_nm * DS_CONST_NM2M;
+
+    double dphi_worst = 0.0, dtheta_worst = 0.0;
+    double xdelta_worst = 0.0;
+    size_t j_worst = 0;
+    size_t n_in_view = 0, n_coarse = 0;
+
+    for (size_t j = 0; j < detscat->prt.n_particles; ++j) {
+        if (!detscat->prt.particles[j].in_view) continue;
+
+        n_in_view++;
+
+        double dphi, dtheta;
+        ds_table_max_spacing(detscat->ddscat.fmls[j], &dtheta, &dphi);
+
+        const double a = detscat->prt.particles[j].eff_radius_um * DS_CONST_UM2M;
+        const double x = 2.0 * DS_PI * a / lam;
+
+        // At least 1: the polarization pattern of a tiny particle still changes over about 1 rad
+        const double xdelta = fmax(x, 1.0) * fmax(dtheta, dphi) * DS_PI / 180.0;
+        if (xdelta > DS_TABLE_SPACING_MAX) n_coarse++;
+        if (xdelta > xdelta_worst) {
+            xdelta_worst = xdelta;
+            dphi_worst = dphi;
+            dtheta_worst = dtheta;
+            j_worst = j;
+        }
+    }
+
+    // No particle in view, or nothing to interpolate (tables with a single angle)
+    if (xdelta_worst == 0.0) return;
+
+    ds_log(DS_INFO,
+           "DDSCAT table spacing: x * delta <= %.3g (particle %zu, largest gaps %g deg in theta, "
+           "%g deg in phi)",
+           xdelta_worst, j_worst + 1, dtheta_worst, dphi_worst);
+
+    if (n_coarse > 0) {
+        const double delta_max =
+            fmax(dtheta_worst, dphi_worst) * DS_TABLE_SPACING_MAX / xdelta_worst;
+        ds_log(DS_WARNING,
+               "%zu of %zu particles in view have a DDSCAT table with angles too far apart for "
+               "their size, so their light is inaccurate. The worst is particle %zu: use steps of at "
+               "most %.2g deg in theta and phi",
+               n_coarse, n_in_view, j_worst + 1, delta_max);
+    }
+}
+
 bool ds_simulation_run(DsContext *detscat, DsError *err) {
     assert(detscat);
 
@@ -1330,6 +1408,7 @@ bool ds_simulation_run(DsContext *detscat, DsError *err) {
     ds_log(DS_INFO, "Image distance: %g m", z);
 
     if (!ds_mark_particles_in_view(z, detscat, err)) return false;
+    ds_check_table_spacing(detscat);
 
     const double D_a = detscat->cam.intrinsics.f / detscat->cam.f_number;
 

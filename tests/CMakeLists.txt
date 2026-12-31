@@ -151,6 +151,44 @@ set_tests_properties(scene_sensor_size_error PROPERTIES
     PASS_REGULAR_EXPRESSION
     "sensor_width_mm \\(1.2\\) and sensor_height_mm \\(0\\) must be finite and larger than 0")
 
+# --- Spacing of the angles in the DDSCAT table (test_sphere: 2 deg in theta, 4 deg in phi) against
+# the particle size. Radii in um, one per particle of in_view, of which 2, 3 and 5 are out of view.
+#   coarse: x * delta = 0.82, 1.65 and 0.21 in view; particle 2, the largest, must not count
+#   fine:   0.21 for all, no warning
+#   tiny:   x = 0.59 counts as 1, so delta itself: 0.0698
+function(ds_add_table_spacing_test name radii)
+    set(dir ${CMAKE_CURRENT_BINARY_DIR}/scenes/table_spacing_${name})
+    file(READ scenes/in_view/particles.dat text)
+    foreach(radius IN LISTS radii)
+        # Replaces the first radius that is still the original one
+        string(FIND "${text}" "532.0  0.25 " pos)
+        string(SUBSTRING "${text}" 0 ${pos} before)
+        math(EXPR pos "${pos} + 12")
+        string(SUBSTRING "${text}" ${pos} -1 after)
+        set(text "${before}532.0  ${radius} ${after}")
+    endforeach()
+    file(WRITE ${dir}/particles.dat "${text}")
+    file(READ scenes/in_view/scene.cfg text)
+    string(REGEX REPLACE "particles_definition_file +=[^\n]*"
+           "particles_definition_file = ${dir}/particles.dat" text "${text}")
+    file(WRITE ${dir}/scene.cfg "${text}")
+    add_test(NAME table_spacing_${name}
+        COMMAND $<TARGET_FILE:detscat_cli> -o ${dir} ${dir}/scene.cfg
+        WORKING_DIRECTORY ${PROJECT_SOURCE_DIR})
+endfunction()
+
+ds_add_table_spacing_test(coarse "1.0;9.0;0.250;2.0;0.250;0.250")
+set_tests_properties(table_spacing_coarse PROPERTIES PASS_REGULAR_EXPRESSION
+    "x \\* delta <= 1.65 \\(particle 4, largest gaps 2 deg in theta, 4 deg in phi\\).*2 of 3 particles in view have a DDSCAT table with angles too far apart.*worst is particle 4: use steps of at most 1.2 deg")
+ds_add_table_spacing_test(fine "0.250;0.250;0.250;0.250;0.250;0.250")
+set_tests_properties(table_spacing_fine PROPERTIES
+    PASS_REGULAR_EXPRESSION "x \\* delta <= 0.206 \\(particle 1,"
+    FAIL_REGULAR_EXPRESSION "too far apart")
+ds_add_table_spacing_test(tiny "0.05;0.05;0.05;0.05;0.05;0.05")
+set_tests_properties(table_spacing_tiny PROPERTIES
+    PASS_REGULAR_EXPRESSION "x \\* delta <= 0.0698 \\(particle 1,"
+    FAIL_REGULAR_EXPRESSION "too far apart")
+
 # --- Error path: a sensor resolution missing in the config, which leaves it at 0.
 file(READ scenes/in_view/scene.cfg DS_CFG_TEXT)
 string(REGEX REPLACE "sensor_resolution_y_px +=[^\n]*\n" "" DS_CFG_TEXT "${DS_CFG_TEXT}")
