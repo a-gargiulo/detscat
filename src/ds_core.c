@@ -874,6 +874,19 @@ static void ds_scattered_to_cartesian(DsCVec3 *out, const DsCVec2 *E, double the
     out->z = E->x * (ct * sp) + E->y * cp;
 }
 
+/* Direction from a particle to a point on the lens (calculation frame, m) as angles of the DDSCAT
+ * table, in radians: theta from +x (laser), phi = atan2(z, y), Eq. (5). Returns the distance. */
+static double ds_scattering_direction(const DsVec3 *particle, const DsVec3 *point, double *theta,
+                                      double *phi) {
+    DsVec3 rho_vec;
+    ds_vec3_sub(&rho_vec, point, particle);
+
+    /* atan2 instead of acos(x / rho): no NaN from round-off, accurate near forward and backward
+     * scattering */
+    *phi = atan2(rho_vec.z, rho_vec.y);
+    *theta = atan2(hypot(rho_vec.y, rho_vec.z), rho_vec.x);
+    return ds_vec3_norm(&rho_vec);
+}
 
 /* Scattered field on the aperture, Eq. (11), of all particles in view, in camera axes: E_a[i + kk * M_tot] is component
  * kk at (XI[i], ETA[i]). Zero outside the pupil. False if a direction is outside its table. */
@@ -925,14 +938,8 @@ static bool ds_aperture_field(double complex *E_a, const double *XI, const doubl
 
             DsVec3 r_particle = detscat->prt.particles[j].position;
 
-            DsVec3 rho_vec;
-            ds_vec3_sub(&rho_vec, &r_aperture, &r_particle);
-            double rho = ds_vec3_norm(&rho_vec);
-
-            /* atan2 instead of acos(rho_vec.x / rho): no NaN from round-off, accurate
-             * near forward and backward scattering */
-            double phi = atan2(rho_vec.z, rho_vec.y);
-            double theta = atan2(hypot(rho_vec.y, rho_vec.z), rho_vec.x);
+            double theta, phi;
+            double rho = ds_scattering_direction(&r_particle, &r_aperture, &theta, &phi);
             double phi_deg = phi * 180.0 / DS_PI;
             double theta_deg = theta * 180.0 / DS_PI;
 
