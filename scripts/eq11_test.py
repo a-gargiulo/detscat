@@ -5,8 +5,8 @@
 
 Runs the scene and recomputes the scattered field on the aperture from scene.cfg, particles.dat
 and the .fml table with NumPy only: every particle with its own distance and direction. Run it
-from the repository root (ctest does). To stay simple it accepts only scenes with the laser
-along +x and one particle type whose table has one case (sphere).
+from the repository root (ctest does). To stay simple it accepts only scenes with one particle
+type whose table has one case (sphere).
 
 With --mie the table is not used at all: the scattering of each sphere comes from Mie theory
 (Bohren & Huffman 1983, ch. 4). This also checks the DDSCAT data and how the code interprets
@@ -144,14 +144,23 @@ def camera_axes(cfg):
 
 def aperture_field(cfg, mie):
     """Eq. (11) on the aperture grid, in camera axes: array (3, M, M) as written by detscat."""
-    assert cfg["light_source_direction"] == [1.0, 0.0, 0.0]
+    # Laser frame as rows: laser, y (or z, if the laser is along y) perpendicular to it, and their
+    # cross product. With Mie, any choice perpendicular to the laser gives the same field.
+    n_i = np.array(cfg["light_source_direction"]) / np.linalg.norm(cfg["light_source_direction"])
+    y_l = np.array([0, 0, 1.0]) if abs(n_i[1]) > 0.9999999 else np.array([0, 1.0, 0])
+    y_l -= (y_l @ n_i) * n_i
+    y_l /= np.linalg.norm(y_l)
+    R = np.array([n_i, y_l, np.cross(n_i, y_l)])
+
     x_cam, y_cam, z_cam = camera_axes(cfg)
 
     k = 2 * np.pi / (float(cfg["wavelength_nm"]) * 1e-9)
     area = np.pi / 4 * (float(cfg["beam_diameter_mm"]) * 1e-3) ** 2
     power = float(cfg["pulse_energy_mj"]) * 1e-3 / (float(cfg["pulse_width_ns"]) * 1e-9)
     E0 = np.sqrt(2 * power / (area * C0 * EPS0))
-    p = np.array([complex(*cfg["e01_coefficient"]), complex(*cfg["e02_coefficient"])])
+    pol = np.array(cfg["polarization_vector"]) + 1j * np.array(
+        cfg.get("polarization_vector_imag", [0.0, 0.0, 0.0]))
+    p = (R @ pol)[1:]
     p /= np.linalg.norm(p)
 
     folder, radii, positions = read_particles(pathlib.Path(cfg["particles_definition_file"]))
@@ -168,9 +177,9 @@ def aperture_field(cfg, mie):
     for r_j, radius in zip(positions, radii):
         d = r_a - r_j
         rho = np.sqrt((d ** 2).sum(axis=1))
-        n = d / rho[:, None]
+        n = d @ R.T / rho[:, None]  # in the laser frame, like the amplitude a
         a = mie_amplitude(k, radius, m, n, p) if mie else table_amplitude(table, n, p)
-        E += (E0 * np.exp(1j * k * ((r_j - origin)[0] + rho)) / (k * rho))[:, None] * a
+        E += (E0 * np.exp(1j * k * ((r_j - origin) @ n_i + rho)) / (k * rho))[:, None] * (a @ R)
 
     E[xi ** 2 + eta ** 2 > (D / 2) ** 2] = 0
     return (E @ np.array([x_cam, y_cam, z_cam]).T).T.reshape(3, M, M)

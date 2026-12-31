@@ -34,7 +34,8 @@ struct DsContext {
     DsPrt prt;
     DsDdscat ddscat;
     DsCamera cam;
-    DsTransform transform;
+    DsTransform transform;  // lab frame -> calculation frame
+    DsCVec2 p_hat;          // polarization of the laser along (e01, e02), length 1
 };
 
 typedef struct {
@@ -373,6 +374,44 @@ static bool ds_output_path(DsStr *out, const DsContext *detscat,
     return true;
 }
 
+/* Largest part of the polarization along the laser, relative to its length (~0.06 deg) */
+#define DS_POLARIZATION_MAX_ALONG 1e-3
+
+/* Components (c1, c2) of the incident field along e01 = y' and e02 = z', Eq. (5), with length 1, from
+ * the polarization in the lab frame. T: lab frame -> calculation frame (laser along x'). False if the
+ * vector is zero, not finite or not perpendicular to the laser. */
+static bool ds_polarization_init(DsCVec2 *p_hat, const DsConfig *cfg, const DsTransform *T,
+                                 DsError *err) {
+    const DsVec3 *re = &cfg->polarization_vector;
+    const DsVec3 *im = &cfg->polarization_vector_imag;
+    const DsCVec3 E_lab = {CMPLX(re->x, im->x), CMPLX(re->y, im->y), CMPLX(re->z, im->z)};
+
+    // A field, so rotated only
+    DsCVec3 E;
+    ds_transform_cvec(&E, T, &E_lab);
+
+    const double norm = ds_cvec3_norm(&E);
+    if (!isfinite(norm) || norm <= 0.0) {
+        DS_SET_ERROR(err, DS_ERR_INVALID_ARG,
+                     "polarization_vector=(%g, %g, %g) with imaginary part (%g, %g, %g) must be "
+                     "finite and not zero",
+                     re->x, re->y, re->z, im->x, im->y, im->z);
+        return false;
+    }
+    if (cabs(E.x) > DS_POLARIZATION_MAX_ALONG * norm) {
+        DS_SET_ERROR(err, DS_ERR_INVALID_ARG,
+                     "polarization_vector=(%g, %g, %g) with imaginary part (%g, %g, %g) must be "
+                     "perpendicular to light_source_direction",
+                     re->x, re->y, re->z, im->x, im->y, im->z);
+        return false;
+    }
+
+    // e01 and e02 are real here, so their complex conjugates in Eq. (5) change nothing
+    *p_hat = (DsCVec2){E.y, E.z};
+    ds_cvec2_normalize(p_hat, p_hat);
+    return true;
+}
+
 bool ds_load_data(DsContext *detscat, DsError *err) {
     assert(detscat);
 
@@ -404,16 +443,17 @@ bool ds_load_data(DsContext *detscat, DsError *err) {
      *   x' = laser direction
      *   y' = world y projected perpendicular to the laser = e01
      *   z' = x' x y' = e02
-     * The e01/e02 coefficients in the config refer to these axes. The DDSCAT
-     * runs must use e01 = (0,1,0); checked when ddscat.par is loaded. */
+     * With a laser along world y, world z takes its place. Either works: the polarization is given
+     * in the lab frame. The DDSCAT runs must use e01 = (0,1,0); checked when ddscat.par is loaded. */
+    const DsVec3 *laser = &detscat->cfg.light_source_direction;
     DsVec3 xprime, yprime, zprime;
-    if (!ds_vec3_basis_from_dir(&xprime, &yprime, &zprime,
-                           &detscat->cfg.light_source_direction,
-                           &(DsVec3){0, 1, 0},
-                           DS_AXIS_X,
-                           DS_AXIS_Y)) {
+    if (!ds_vec3_basis_from_dir(&xprime, &yprime, &zprime, laser, &(DsVec3){0, 1, 0},
+                                DS_AXIS_X, DS_AXIS_Y) &&
+        !ds_vec3_basis_from_dir(&xprime, &yprime, &zprime, laser, &(DsVec3){0, 0, 1},
+                                DS_AXIS_X, DS_AXIS_Y)) {
         DS_SET_ERROR(err, DS_ERR_INVALID_ARG,
-                     "light_source_direction=(%g, %g, %g) is zero, non-finite, or within 0.06 degrees of the reference +/-(0,1,0)", detscat->cfg.light_source_direction.x, detscat->cfg.light_source_direction.y, detscat->cfg.light_source_direction.z);
+                     "light_source_direction=(%g, %g, %g) must be finite and not zero",
+                     laser->x, laser->y, laser->z);
         goto cleanup;
     }
 
@@ -421,6 +461,8 @@ bool ds_load_data(DsContext *detscat, DsError *err) {
     ds_mat3_from_rows(&R_tmp, &xprime, &yprime, &zprime);
 
     ds_transform_from_origin(&detscat->transform, &R_tmp, &centroid);
+
+    if (!ds_polarization_init(&detscat->p_hat, &detscat->cfg, &detscat->transform, err)) goto cleanup;
 
     ds_prt_transform(detscat->prt.particles,
                           detscat->prt.n_particles,
@@ -698,6 +740,12 @@ void ds_print_cfg(const DsContext *detscat) {
            detscat->cfg.beam_diameter_mm);
 
     // DsVec3
+    printf("        %-25s: ", "polarization_vector");
+    vec3_print(&detscat->cfg.polarization_vector);
+    printf("\n");
+    printf("        %-25s: ", "polarization_vector_imag");
+    vec3_print(&detscat->cfg.polarization_vector_imag);
+    printf("\n");
     printf("        %-25s: ", "camera_center_position_m");
     vec3_print(&detscat->cfg.camera_center_position_m);
     printf("\n");
@@ -913,9 +961,6 @@ static bool ds_aperture_field(double complex *E_a, const double *XI, const doubl
         detscat->cfg.pulse_energy_mj,
         detscat->cfg.pulse_width_ns);
 
-    DsCVec2 p_hat = {detscat->cfg.e01_coeff, detscat->cfg.e02_coeff};
-    ds_cvec2_normalize(&p_hat, &p_hat);
-
     const double k = 2.0 * DS_PI / lam;
 
     const DsVec3 k_i = {k, 0, 0};
@@ -977,7 +1022,7 @@ static bool ds_aperture_field(double complex *E_a, const double *XI, const doubl
             double complex exp_phase = cexp(CMPLX(0.0, phase));
 
             DsCVec2 fp;
-            ds_cmat2_mul_cvec2(&fp, &fmatrix, &p_hat);
+            ds_cmat2_mul_cvec2(&fp, &fmatrix, &detscat->p_hat);
             ds_cvec2_scale(&fp, &fp, exp_phase);
             ds_cvec2_scale(&fp, &fp, E0 / (k * rho));
 

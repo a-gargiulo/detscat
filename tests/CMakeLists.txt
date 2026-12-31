@@ -76,16 +76,33 @@ add_test(NAME scene_forward_gap_error
 set_tests_properties(scene_forward_gap_error PROPERTIES
     PASS_REGULAR_EXPRESSION "aperture point .* outside its DDSCAT table \\(theta 2..180")
 
-# --- Error path: laser parallel to world y (e01 undefined) and camera parallel to camera_up
-# (roll undefined) must stop with an error naming the config key. One test per caller.
-file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/scenes/laser_parallel_ref)
-add_test(NAME scene_laser_parallel_ref_error
-    COMMAND $<TARGET_FILE:detscat_cli> -o ${CMAKE_CURRENT_BINARY_DIR}/scenes/laser_parallel_ref
-            tests/scenes/laser_parallel_ref/scene.cfg
-    WORKING_DIRECTORY ${PROJECT_SOURCE_DIR})
-set_tests_properties(scene_laser_parallel_ref_error PROPERTIES
-    PASS_REGULAR_EXPRESSION "light_source_direction=\\(0, 1, 0\\) is zero, non-finite, or within")
+# --- Error paths: laser without a direction, and a polarization that is missing, not a number, or
+# not perpendicular to the laser (in the imaginary part only, and by 0.11 deg).
+function(ds_add_laser_error_test name key value message)
+    set(dir ${CMAKE_CURRENT_BINARY_DIR}/scenes/${name})
+    file(READ scenes/single_on_axis/scene.cfg text)
+    string(REGEX REPLACE "${key} +=[^\n]*\n" "" text "${text}")
+    if(value)
+        string(APPEND text "\n${key} = ${value}\n")
+    endif()
+    file(WRITE ${dir}/scene.cfg "${text}")
+    add_test(NAME scene_${name}_error
+        COMMAND $<TARGET_FILE:detscat_cli> -o ${dir} ${dir}/scene.cfg
+        WORKING_DIRECTORY ${PROJECT_SOURCE_DIR})
+    set_tests_properties(scene_${name}_error PROPERTIES PASS_REGULAR_EXPRESSION "${message}")
+endfunction()
+ds_add_laser_error_test(laser_zero light_source_direction "[0.0, 0.0, 0.0]"
+    "light_source_direction=\\(0, 0, 0\\) must be finite and not zero")
+ds_add_laser_error_test(polarization_missing polarization_vector ""
+    "polarization_vector=\\(0, 0, 0\\) .* must be finite and not zero")
+ds_add_laser_error_test(polarization_nan polarization_vector "[0.0, nan, 0.0]"
+    "polarization_vector=\\(0, nan, 0\\) .* must be finite and not zero")
+ds_add_laser_error_test(polarization_along polarization_vector "[0.002, 1.0, 0.0]"
+    "polarization_vector=\\(0.002, 1, 0\\) .* must be perpendicular to light_source_direction")
+ds_add_laser_error_test(polarization_imag_along polarization_vector_imag "[1.0, 0.0, 0.0]"
+    "imaginary part \\(1, 0, 0\\) must be perpendicular to light_source_direction")
 
+# --- Error path: camera parallel to camera_up (roll undefined).
 file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/scenes/camera_parallel_up)
 add_test(NAME scene_camera_parallel_up_error
     COMMAND $<TARGET_FILE:detscat_cli> -o ${CMAKE_CURRENT_BINARY_DIR}/scenes/camera_parallel_up
@@ -286,8 +303,30 @@ if(Python3_Interpreter_FOUND AND NOT DS_NUMPY_MISSING)
     # Aperture field against an independent NumPy evaluation of Eq. (11). wide_cloud: particles
     # 5 mm off axis and in depth, where the far-field shortcut for the whole cloud is far off.
     # oblique_polarized: camera at 50 deg from the beam, elliptical polarization, so that both
-    # incident polarizations and both scattered components matter.
-    foreach(scene three_depths wide_cloud oblique_polarized)
+    # incident polarizations and both scattered components matter. laser_along_y: the same camera,
+    # but the laser along world y, where the calculation frame needs another reference axis.
+    # laser_tilted: laser between x and z, so that every lab component of the polarization counts.
+    file(READ scenes/oblique_polarized/scene.cfg text)
+    foreach(setting "light_source_direction = [1.0, 0.0, 1.0]"
+            "polarization_vector = [1.0, 1.0, -1.0]" "polarization_vector_imag = [0.0, 0.5, 0.0]")
+        string(REGEX MATCH "^[a-z_]+" key "${setting}")
+        string(REGEX REPLACE "${key} +=[^\n]*" "${setting}" text "${text}")
+    endforeach()
+    set(DS_TILTED_DIR ${CMAKE_CURRENT_BINARY_DIR}/scenes/laser_tilted)
+    file(WRITE ${DS_TILTED_DIR}/scene.cfg "${text}")
+    foreach(mode "eq11" "mie")
+        set(flag "")
+        if(mode STREQUAL "mie")
+            set(flag "--mie")
+        endif()
+        add_test(NAME ${mode}_laser_tilted
+            COMMAND ${Python3_EXECUTABLE} ${PROJECT_SOURCE_DIR}/scripts/eq11_test.py
+                ${flag}
+                --detscat $<TARGET_FILE:detscat_cli> --scene ${DS_TILTED_DIR}
+                --out ${DS_TILTED_DIR}/${mode}
+            WORKING_DIRECTORY ${PROJECT_SOURCE_DIR})
+    endforeach()
+    foreach(scene three_depths wide_cloud oblique_polarized laser_along_y)
         add_test(NAME eq11_${scene}
             COMMAND ${Python3_EXECUTABLE} ${PROJECT_SOURCE_DIR}/scripts/eq11_test.py
                 --detscat $<TARGET_FILE:detscat_cli>
@@ -297,7 +336,7 @@ if(Python3_Interpreter_FOUND AND NOT DS_NUMPY_MISSING)
     endforeach()
 
     # The same with Mie theory instead of the DDSCAT table: amplitude and phase.
-    foreach(scene wide_cloud oblique_polarized)
+    foreach(scene wide_cloud oblique_polarized laser_along_y)
         add_test(NAME mie_${scene}
             COMMAND ${Python3_EXECUTABLE} ${PROJECT_SOURCE_DIR}/scripts/eq11_test.py --mie
                 --detscat $<TARGET_FILE:detscat_cli>

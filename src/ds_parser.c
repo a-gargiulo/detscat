@@ -11,7 +11,6 @@
  *    - ds_parser_parse_double_cfg
  *    - ds_parser_parse_int_cfg
  *    - ds_parser_parse_vec3_cfg
- *    - ds_parser_parse_cplx_cfg
  *    - ds_parser_parse_str_cfg
  *    - ds_parser_split_key_value_cfg
  *    - ds_parser_handle_key_cfg
@@ -238,35 +237,6 @@ static bool ds_parser_parse_vec3_cfg(const char *value, DsVec3 *out,
     return true;
 }
 
-static bool ds_parser_parse_cplx_cfg(const char *value,
-                                          double complex *out,
-                                          DsParser *parser,
-                                          const char *key) {
-    assert(parser && out);
-
-    if (!value || !*value || !key || !*key) {
-        DS_PARSER_SET_ERROR(parser, DS_PARSER_ERR_INVALID_ARG,
-                         "Invalid or empty key/value provided at line %d",
-                         parser->line_number);
-
-        return false;
-    }
-
-    double re, im;
-    int matched = sscanf(value, " [ %lf , %lf ] ", &re, &im);
-    if (matched != 2) {
-        DS_PARSER_SET_ERROR(
-            parser, DS_PARSER_ERR_FORMAT,
-            "Invalid format for '%s' at line %d: expected a complex number",
-            key, parser->line_number);
-        return false;
-    }
-
-    *out = CMPLX(re, im);
-
-    return true;
-}
-
 static bool ds_parser_parse_str_cfg(const char *value, DsStr *out,
                                          DsParser *parser, const char *key,
                                          size_t maxlen) {
@@ -332,12 +302,10 @@ static bool ds_parser_handle_key_cfg(const char *key, const char *value,
         return false;
     }
 
-    if (strcmp(key, "e01_coefficient") == 0) {
-        return ds_parser_parse_cplx_cfg(value, &cfg->e01_coeff, parser,
-                                             key);
-    } else if (strcmp(key, "e02_coefficient") == 0) {
-        return ds_parser_parse_cplx_cfg(value, &cfg->e02_coeff, parser,
-                                             key);
+    if (strcmp(key, "polarization_vector") == 0) {
+        return ds_parser_parse_vec3_cfg(value, &cfg->polarization_vector, parser, key);
+    } else if (strcmp(key, "polarization_vector_imag") == 0) {
+        return ds_parser_parse_vec3_cfg(value, &cfg->polarization_vector_imag, parser, key);
     } else if (strcmp(key, "light_source_direction") == 0) {
         return ds_parser_parse_vec3_cfg(
             value, &cfg->light_source_direction, parser, key);

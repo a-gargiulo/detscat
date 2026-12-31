@@ -29,17 +29,17 @@ compared with the references of `off_axis`, because nothing may depend on the wo
 `wide_cloud` has particles up to 5 mm off axis and in depth. It has no references: `eq11_wide_cloud`
 compares the aperture field with an independent evaluation of Eq. (11) (`scripts/eq11_test.py`), as
 `eq11_three_depths` does for `three_depths`. `oblique_polarized` has the same particles, seen from
-50° to the beam (φ = 35°) with elliptical polarization, so all four f_ml matter. For both scenes,
+50° to the beam (φ = 35°) with elliptical polarization, so all four f_ml matter. `laser_along_y` has the same camera, but the laser
+along world y, where the calculation frame needs another reference axis. For these three scenes,
 `mie_<name>` compares amplitude and phase with Mie theory instead of the DDSCAT table.
 
 `out_of_table` is not compared with references: it uses `tests/data/test_sphere_phi90` (φ = 0°–88°)
 with the same camera, so part of the pupil (φ up to ≈ 92°) is outside the table, and the ctest test
 `scene_out_of_table_error` passes only if detscat stops with the range error.
 
-`laser_parallel_ref` (laser along world y: ê01 undefined) and `camera_parallel_up` (camera looking
-along −y, parallel to the default `camera_up`: roll undefined) have only a `scene.cfg` and use the particles of
-`single_on_axis`. Their tests `scene_<name>_error` pass only if detscat stops with an error naming
-the config key.
+`camera_parallel_up` (camera looking along −y, parallel to the default `camera_up`: roll undefined) has
+only a `scene.cfg` and uses the particles of `single_on_axis`. Its test `scene_camera_parallel_up_error`
+passes only if detscat stops with an error naming the config key.
 
 `focus_too_close` (only a `scene.cfg`) has a focus distance below the focal length, so there is no
 real image: `scene_focus_too_close_error` passes only if detscat stops with an error.
