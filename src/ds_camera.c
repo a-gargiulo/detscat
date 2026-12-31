@@ -20,15 +20,19 @@ bool ds_camera_init(DsCamera *cam, const DsConfig *cfg, const DsTransform *glob_
     // Forward (view direction) in CALC frame
     ds_transform_vec(&cam->axes.n, glob_t, &cfg->camera_direction);
 
-    // Build right and up axes from "preferred up" direction 
-    DsVec3 preferred_up_global = (DsVec3){0, -1, 0};
-    DsVec3 preferred_up_calc;
+    // The camera's y axis points down in the picture (x right, y down, z forward), so it is built
+    // from the opposite of camera_up. Only the part perpendicular to the view direction counts.
+    DsVec3 down_global, down_calc;
+    ds_vec3_scale(&down_global, &cfg->camera_up, -1.0);
+    ds_transform_vec(&down_calc, glob_t, &down_global);
 
-    ds_transform_vec(&preferred_up_calc, glob_t, &preferred_up_global);
-    
-    if(!ds_vec3_basis_from_dir(&cam->axes.r, &cam->axes.u, &cam->axes.n, &cam->axes.n, &preferred_up_calc, DS_AXIS_Z, DS_AXIS_Y)) {
+    if (!ds_vec3_basis_from_dir(&cam->axes.r, &cam->axes.u, &cam->axes.n, &cam->axes.n, &down_calc,
+                                DS_AXIS_Z, DS_AXIS_Y)) {
         DS_SET_ERROR(err, DS_ERR_INVALID_ARG,
-                     "camera_direction=(%g, %g, %g) is zero, non-finite, or within 0.06 degrees of the reference +/-(0,-1,0)", cfg->camera_direction.x, cfg->camera_direction.y, cfg->camera_direction.z);
+                     "camera_direction=(%g, %g, %g) and camera_up=(%g, %g, %g) must be finite, not "
+                     "zero, and not parallel (at least 0.06 degrees apart)",
+                     cfg->camera_direction.x, cfg->camera_direction.y, cfg->camera_direction.z,
+                     cfg->camera_up.x, cfg->camera_up.y, cfg->camera_up.z);
         return false;
     }
 

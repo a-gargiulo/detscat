@@ -136,7 +136,8 @@ def read_refractive_index(folder):
 def camera_axes(cfg):
     """Unit vectors x_cam, y_cam (down) and z_cam (viewing direction), as rows."""
     z_cam = np.array(cfg["camera_direction"]) / np.linalg.norm(cfg["camera_direction"])
-    y_cam = np.array([0, -1.0, 0]) + z_cam[1] * z_cam
+    down = -np.array(cfg.get("camera_up", [0.0, 1.0, 0.0]))
+    y_cam = down - (down @ z_cam) * z_cam
     y_cam /= np.linalg.norm(y_cam)
     return np.array([np.cross(y_cam, z_cam), y_cam, z_cam])
 

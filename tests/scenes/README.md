@@ -37,7 +37,7 @@ with the same camera, so part of the pupil (φ up to ≈ 92°) is outside the ta
 `scene_out_of_table_error` passes only if detscat stops with the range error.
 
 `laser_parallel_ref` (laser along world y: ê01 undefined) and `camera_parallel_up` (camera looking
-along −y, parallel to the up vector: roll undefined) have only a `scene.cfg` and use the particles of
+along −y, parallel to the default `camera_up`: roll undefined) have only a `scene.cfg` and use the particles of
 `single_on_axis`. Their tests `scene_<name>_error` pass only if detscat stops with an error naming
 the config key.
 

@@ -14,6 +14,7 @@
 bool ds_cfg_init(DsConfig *cfg, DsError *err) {
     assert(cfg);
 
+    cfg->camera_up = (DsVec3){0.0, 1.0, 0.0};
     cfg->aperture_grid_size = DS_CFG_APERTURE_GRID_SIZE_DEFAULT;
     cfg->fft_grid_size = DS_CFG_FFT_GRID_SIZE_DEFAULT;
 

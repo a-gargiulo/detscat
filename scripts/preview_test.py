@@ -3,10 +3,10 @@
 
     preview_test.py --detscat build/detscat --scene tests/scenes/<name> --out <folder>
 
-The scene has one particle in focus, up and to the right of the camera axis. Its spot must be at
-the top right of intensity.pgm, at the distance from the center given by the magnification z/s.
+The scene has one particle in focus, away from the camera axis. Its spot must be in the right
+direction from the center of intensity.pgm, at the distance given by the magnification z/s.
 "Up" and "right" are worked out here from the world axes, not with the camera axes of the code:
-up is world y, right is what somebody behind the camera sees on their right. The image on the
+up is camera_up (default: world y), right is what somebody behind the camera sees on their right. The image on the
 sensor (intensity.npy) is rotated by 180 degrees. Run it from the repository root (ctest does).
 
 Tolerance: 1 pixel in each direction.
@@ -39,7 +39,7 @@ def image_offset(cfg):
     f, s = float(cfg["focal_length_mm"]) * 1e-3, float(cfg["focus_distance_m"])
     z = f * s / (s - f)
     forward = np.array(cfg["camera_direction"]) / np.linalg.norm(cfg["camera_direction"])
-    right = np.cross(forward, [0.0, 1.0, 0.0])
+    right = np.cross(forward, cfg.get("camera_up", [0.0, 1.0, 0.0]))
     right /= np.linalg.norm(right)
     up = np.cross(right, forward)
 
@@ -69,7 +69,7 @@ def main() -> int:
     dx, dy = map(float, spacing.groups())
 
     to_right, to_top = image_offset(read_cfg(scene_cfg))
-    assert to_right > 10 * dx and to_top > 10 * dy, "particle must be up and to the right"
+    assert min(abs(to_right / dx), abs(to_top / dy)) > 10, "particle too close to an axis"
 
     try:
         image = read_pgm(args.out / "intensity.pgm")

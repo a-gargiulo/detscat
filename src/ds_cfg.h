@@ -26,6 +26,7 @@ typedef struct {
     // Camera
     DsVec3           camera_center_position_m;
     DsVec3           camera_direction;
+    DsVec3           camera_up;        // lab direction at the top of the picture (optional)
     double         focal_length_mm;
     double         focus_distance_m; // lens to sharp plane, along camera_direction
     double         f_number;

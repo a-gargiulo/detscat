@@ -362,6 +362,8 @@ static bool ds_parser_handle_key_cfg(const char *key, const char *value,
     } else if (strcmp(key, "camera_direction") == 0) {
         return ds_parser_parse_vec3_cfg(value, &cfg->camera_direction,
                                              parser, key);
+    } else if (strcmp(key, "camera_up") == 0) {
+        return ds_parser_parse_vec3_cfg(value, &cfg->camera_up, parser, key);
     } else if (strcmp(key, "sensor_width_mm") == 0) {
         return ds_parser_parse_double_cfg(value, &cfg->sensor_width_mm,
                                                parser, key);

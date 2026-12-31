@@ -704,6 +704,9 @@ void ds_print_cfg(const DsContext *detscat) {
     printf("        %-25s: ", "camera_direction");
     vec3_print(&detscat->cfg.camera_direction);
     printf("\n");
+    printf("        %-25s: ", "camera_up");
+    vec3_print(&detscat->cfg.camera_up);
+    printf("\n");
 
     // More doubles
     printf("        %-25s: %10.6f\n", "focal_length_mm",

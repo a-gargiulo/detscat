@@ -76,7 +76,7 @@ add_test(NAME scene_forward_gap_error
 set_tests_properties(scene_forward_gap_error PROPERTIES
     PASS_REGULAR_EXPRESSION "aperture point .* outside its DDSCAT table \\(theta 2..180")
 
-# --- Error path: laser parallel to world y (e01 undefined) and camera parallel to the up vector
+# --- Error path: laser parallel to world y (e01 undefined) and camera parallel to camera_up
 # (roll undefined) must stop with an error naming the config key. One test per caller.
 file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/scenes/laser_parallel_ref)
 add_test(NAME scene_laser_parallel_ref_error
@@ -92,7 +92,22 @@ add_test(NAME scene_camera_parallel_up_error
             tests/scenes/camera_parallel_up/scene.cfg
     WORKING_DIRECTORY ${PROJECT_SOURCE_DIR})
 set_tests_properties(scene_camera_parallel_up_error PROPERTIES
-    PASS_REGULAR_EXPRESSION "camera_direction=\\(0, -1, 0\\) is zero, non-finite, or within")
+    PASS_REGULAR_EXPRESSION "camera_direction=\\(0, -1, 0\\) and camera_up=\\(0, 1, 0\\) must be finite, not zero, and not parallel")
+
+# The same for a camera_up set by the user: zero, not a number, and along the view direction (-z).
+foreach(case "zero;0.0, 0.0, 0.0;0, 0, 0" "nan;0.0, nan, 0.0;0, nan, 0" "parallel;0.0, 0.0, 2.0;0, 0, 2")
+    list(GET case 0 name)
+    list(GET case 1 up)
+    list(GET case 2 printed)
+    set(dir ${CMAKE_CURRENT_BINARY_DIR}/scenes/camera_up_${name})
+    file(READ scenes/preview/scene.cfg text)
+    file(WRITE ${dir}/scene.cfg "${text}\ncamera_up = [${up}]\n")
+    add_test(NAME scene_camera_up_${name}_error
+        COMMAND $<TARGET_FILE:detscat_cli> -o ${dir} ${dir}/scene.cfg
+        WORKING_DIRECTORY ${PROJECT_SOURCE_DIR})
+    set_tests_properties(scene_camera_up_${name}_error PROPERTIES
+        PASS_REGULAR_EXPRESSION "camera_up=\\(${printed}\\) must be finite, not zero, and not parallel")
+endforeach()
 
 # --- Error path: focus distance not larger than the focal length (no real image).
 file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/scenes/focus_too_close)
@@ -373,6 +388,42 @@ if(Python3_Interpreter_FOUND AND NOT DS_NUMPY_MISSING)
         COMMAND ${Python3_EXECUTABLE} ${PROJECT_SOURCE_DIR}/scripts/beam_snapshot_test.py
             --detscat $<TARGET_FILE:detscat_cli>
             --out ${CMAKE_CURRENT_BINARY_DIR}/scenes/beam_snapshot
+        WORKING_DIRECTORY ${PROJECT_SOURCE_DIR})
+
+    # camera_up: the particle of the preview scene must follow the roll of the camera.
+    #   90deg:   camera on its side, world x at the top
+    #   oblique: 45 deg, neither of length 1 nor perpendicular to the view direction
+    #   laser:   the same with a tilted laser, so that camera_up must be rotated with the scene
+    #   down:    camera above the scene looking down, impossible with the default camera_up
+    foreach(case "90deg;1.0, 0.0, 0.0" "oblique;2.0, 2.0, 1.0"
+            "laser;2.0, 2.0, 1.0" "down;1.0, 0.0, 1.0")
+        list(GET case 0 name)
+        list(GET case 1 up)
+        set(dir ${CMAKE_CURRENT_BINARY_DIR}/scenes/camera_up_${name})
+        file(READ scenes/preview/scene.cfg text)
+        if(name STREQUAL "laser")
+            string(REGEX REPLACE "light_source_direction +=[^\n]*"
+                   "light_source_direction = [1.0, 0.0, 1.0]" text "${text}")
+        elseif(name STREQUAL "down")
+            string(REGEX REPLACE "camera_center_position_m +=[^\n]*"
+                   "camera_center_position_m = [0.0, 0.6, 0.0]" text "${text}")
+            string(REGEX REPLACE "camera_direction +=[^\n]*"
+                   "camera_direction = [0.0, -1.0, 0.0]" text "${text}")
+        endif()
+        file(WRITE ${dir}/scene.cfg "${text}\ncamera_up = [${up}]\n")
+        add_test(NAME camera_up_${name}
+            COMMAND ${Python3_EXECUTABLE} ${PROJECT_SOURCE_DIR}/scripts/preview_test.py
+                --detscat $<TARGET_FILE:detscat_cli> --scene ${dir} --out ${dir}
+            WORKING_DIRECTORY ${PROJECT_SOURCE_DIR})
+    endforeach()
+
+    # The complete field on the lens, with its three components, for a rolled camera.
+    set(dir ${CMAKE_CURRENT_BINARY_DIR}/scenes/camera_up_field)
+    file(READ scenes/oblique_polarized/scene.cfg text)
+    file(WRITE ${dir}/scene.cfg "${text}\ncamera_up = [1.0, 1.0, 0.0]\n")
+    add_test(NAME eq11_camera_up
+        COMMAND ${Python3_EXECUTABLE} ${PROJECT_SOURCE_DIR}/scripts/eq11_test.py
+            --detscat $<TARGET_FILE:detscat_cli> --scene ${dir} --out ${dir}
         WORKING_DIRECTORY ${PROJECT_SOURCE_DIR})
 
     # Preview intensity.pgm: upright and not mirrored, like a real photo.
