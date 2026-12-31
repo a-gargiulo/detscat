@@ -20,7 +20,7 @@ the DDSCAT output for the sphere type in `data/sphere_a0.50_532nm/` at the
 project root (`ddscat.par`, `*.fml`, ...): a sphere of radius 0.5 µm at 532 nm.
 The `ddscat.par` must use `CMDFRM = 'LFRAME'`, `IORTH = 2` and `NAMBIENT = 1`, and
 its scattering planes must cover the camera direction, here φ ≈ −90° (= 270°);
-otherwise the run stops with "outside its DDSCAT table".
+otherwise the run stops with an error that gives the angles needed.
 
 ## Running
 

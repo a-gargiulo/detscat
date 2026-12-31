@@ -1396,6 +1396,86 @@ static void ds_check_table_spacing(const DsContext *detscat) {
     }
 }
 
+/* Checks before the long calculation that the DDSCAT tables contain the directions from every
+ * particle in view to the lens. Only the edge of the lens is checked: the directions to all other
+ * points lie between those to the edge, unless the laser axis passes through the lens (theta = 0 or
+ * 180 deg inside it). ds_aperture_field checks every direction it uses and catches that case.
+ * False with an error that gives the angles needed, for all particles with the same table as the
+ * first one that fails. */
+static bool ds_check_table_coverage(const DsContext *detscat, DsError *err) {
+    enum { N_EDGE = 360 };
+    const double R = detscat->cam.intrinsics.f / detscat->cam.f_number / 2.0;
+    const double to_deg = 180.0 / DS_PI;
+
+    DsVec3 edge[N_EDGE];
+    for (size_t i = 0; i < N_EDGE; ++i) {
+        const double angle = 2.0 * DS_PI * (double)i / N_EDGE;
+        ds_transform_point_inv(&edge[i], &detscat->cam.extrinsics,
+                               &(DsVec3){R * cos(angle), R * sin(angle), 0.0});
+    }
+
+    // phi jumps by 360 deg at +-180: count it from the middle of the lens, seen from the origin
+    DsVec3 center;
+    ds_transform_point_inv(&center, &detscat->cam.extrinsics, &(DsVec3){0.0, 0.0, 0.0});
+    double theta_ref, phi_ref;
+    ds_scattering_direction(&(DsVec3){0.0, 0.0, 0.0}, &center, &theta_ref, &phi_ref);
+
+    const DsDdscatFml *bad = NULL;  // table of the first particle that fails
+    size_t j_first = 0, n_in_view = 0, n_bad = 0;
+    double theta_min = INFINITY, theta_max = -INFINITY;
+    double phi_min = INFINITY, phi_max = -INFINITY;
+
+    for (size_t j = 0; j < detscat->prt.n_particles; ++j) {
+        if (!detscat->prt.particles[j].in_view) continue;
+        n_in_view++;
+
+        const DsDdscatFml *fml = detscat->ddscat.fmls[j];
+        double th_lo = INFINITY, th_hi = -INFINITY, ph_lo = INFINITY, ph_hi = -INFINITY;
+        bool covered = true;
+        for (size_t i = 0; i < N_EDGE; ++i) {
+            double theta, phi;
+            ds_scattering_direction(&detscat->prt.particles[j].position, &edge[i], &theta, &phi);
+
+            DsCMat2 unused;
+            if (!ds_ddscat_get_fmatrix(fml, phi * to_deg, theta * to_deg, &unused)) covered = false;
+
+            const double phi_near = phi_ref + remainder(phi - phi_ref, 2.0 * DS_PI);
+            th_lo = fmin(th_lo, theta);
+            th_hi = fmax(th_hi, theta);
+            ph_lo = fmin(ph_lo, phi_near);
+            ph_hi = fmax(ph_hi, phi_near);
+        }
+        if (covered) continue;
+
+        n_bad++;
+        if (!bad) {
+            bad = fml;
+            j_first = j;
+        }
+        if (fml == bad) {
+            theta_min = fmin(theta_min, th_lo);
+            theta_max = fmax(theta_max, th_hi);
+            phi_min = fmin(phi_min, ph_lo);
+            phi_max = fmax(phi_max, ph_hi);
+        }
+    }
+
+    if (bad) {
+        const DsDdscatFmatrix *first = &bad->fmats[0];
+        DS_SET_ERROR(err, DS_ERR_RANGE,
+                     "Directions to the lens outside the DDSCAT table for %zu of %zu particles in "
+                     "view. Table of particle %zu: needs theta %.1f..%.1f, phi %.1f..%.1f deg, has "
+                     "theta %g..%g, phi %g..%g deg (phi modulo 360)",
+                     n_bad, n_in_view, j_first + 1, theta_min * to_deg, theta_max * to_deg,
+                     phi_min * to_deg, phi_max * to_deg, first->theta[0],
+                     first->theta[first->n_theta - 1], first->phi,
+                     bad->fmats[bad->n_fmats - 1].phi);
+        return false;
+    }
+
+    return true;
+}
+
 bool ds_simulation_run(DsContext *detscat, DsError *err) {
     assert(detscat);
 
@@ -1416,6 +1496,7 @@ bool ds_simulation_run(DsContext *detscat, DsError *err) {
 
     if (!ds_mark_particles_in_view(z, detscat, err)) return false;
     ds_check_table_spacing(detscat);
+    if (!ds_check_table_coverage(detscat, err)) return false;
 
     const double D_a = detscat->cam.intrinsics.f / detscat->cam.f_number;
 

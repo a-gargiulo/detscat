@@ -38,15 +38,43 @@ target_compile_definitions(test_ddscat PRIVATE
 
 add_test(NAME ddscat COMMAND test_ddscat)
 
-# --- Error path: a scene whose camera direction is outside the DDSCAT table must stop with
-# the range error from ds_simulation_run (collected out of the OpenMP loop). No Python needed.
+# --- Error path: a scene whose camera direction is outside the DDSCAT table must stop before the
+# aperture field is calculated, and name the angles needed: the lens has a radius of 18.75 mm at
+# 0.6 m, atan = 1.79 deg around theta = phi = 90 deg. No Python needed.
 file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/scenes/out_of_table)
 add_test(NAME scene_out_of_table_error
     COMMAND $<TARGET_FILE:detscat_cli> -o ${CMAKE_CURRENT_BINARY_DIR}/scenes/out_of_table
             tests/scenes/out_of_table/scene.cfg
     WORKING_DIRECTORY ${PROJECT_SOURCE_DIR})
 set_tests_properties(scene_out_of_table_error PROPERTIES
-    PASS_REGULAR_EXPRESSION "outside its DDSCAT table")
+    PASS_REGULAR_EXPRESSION
+    "outside the DDSCAT table for 1 of 1 particles in view. Table of particle 1: needs theta 88.2..91.8, phi 88.2..91.8 deg, has theta 0..180, phi 0..88 deg")
+
+# --- Error path: camera looking into the laser, and a table that starts at theta = 2 deg
+# (test_sphere without its theta = 0 rows). The edge of the f/4 lens is at 3.6 deg and covered, the
+# middle is not: only ds_aperture_field can notice (error collected out of the OpenMP loop).
+set(DS_FORWARD_DIR ${CMAKE_CURRENT_BINARY_DIR}/scenes/forward_gap)
+file(READ data/test_sphere/ddscat.par DS_CFG_TEXT)
+string(REGEX REPLACE " 0\\.0? +180\\.0? +2" " 2. 180. 2" DS_CFG_TEXT "${DS_CFG_TEXT}")
+file(WRITE ${DS_FORWARD_DIR}/data/ddscat.par "${DS_CFG_TEXT}")
+file(READ data/test_sphere/w000r000k000.fml DS_CFG_TEXT)
+string(REGEX REPLACE "\n   0\\.0 [^\n]*" "" DS_CFG_TEXT "${DS_CFG_TEXT}")
+file(WRITE ${DS_FORWARD_DIR}/data/w000r000k000.fml "${DS_CFG_TEXT}")
+file(READ scenes/out_of_table/particles.dat DS_CFG_TEXT)
+string(REPLACE "tests/data/test_sphere_phi90/" "${DS_FORWARD_DIR}/data/" DS_CFG_TEXT "${DS_CFG_TEXT}")
+file(WRITE ${DS_FORWARD_DIR}/particles.dat "${DS_CFG_TEXT}")
+file(READ scenes/out_of_table/scene.cfg DS_CFG_TEXT)
+foreach(setting "particles_definition_file = ${DS_FORWARD_DIR}/particles.dat" "f_number = 4"
+        "camera_center_position_m = [0.6, 0.0, 0.0]" "camera_direction = [-1.0, 0.0, 0.0]")
+    string(REGEX MATCH "^[a-z_]+" DS_KEY "${setting}")
+    string(REGEX REPLACE "${DS_KEY} +=[^\n]*" "${setting}" DS_CFG_TEXT "${DS_CFG_TEXT}")
+endforeach()
+file(WRITE ${DS_FORWARD_DIR}/scene.cfg "${DS_CFG_TEXT}")
+add_test(NAME scene_forward_gap_error
+    COMMAND $<TARGET_FILE:detscat_cli> -o ${DS_FORWARD_DIR} ${DS_FORWARD_DIR}/scene.cfg
+    WORKING_DIRECTORY ${PROJECT_SOURCE_DIR})
+set_tests_properties(scene_forward_gap_error PROPERTIES
+    PASS_REGULAR_EXPRESSION "aperture point .* outside its DDSCAT table \\(theta 2..180")
 
 # --- Error path: laser parallel to world y (e01 undefined) and camera parallel to the up vector
 # (roll undefined) must stop with an error naming the config key. One test per caller.
