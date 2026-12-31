@@ -35,8 +35,8 @@ cd build && ./detscat ../examples/basic/detscat.cfg
 Three images are written to `build/`, all oriented like a photo taken by the camera:
 
 - `image.pgm`: the camera image, with the pixels of the sensor (1280 x 800 pixels of
-  28 um, 35.8 mm x 22.4 mm). It shows five small spots close to a horizontal line
-  through the center, only a few pixels wide: zoom in. The gray values are proportional
+  6.5 um, 8.32 mm x 5.2 mm). It shows five small spots close to a horizontal line
+  through the center, a few pixels wide. The gray values are proportional
   to the light, like the raw image of a scientific camera.
 - `image_sqrt.pgm`: the same with the square root of the light, which shows faint parts.
 - `intensity.pgm`: the light on the sensor before it is divided into pixels, on the
