@@ -368,6 +368,13 @@ if(Python3_Interpreter_FOUND AND NOT DS_NUMPY_MISSING)
             WORKING_DIRECTORY ${PROJECT_SOURCE_DIR})
     endforeach()
 
+    # scripts/make_beam_snapshot.py: its files still work with detscat.
+    add_test(NAME beam_snapshot
+        COMMAND ${Python3_EXECUTABLE} ${PROJECT_SOURCE_DIR}/scripts/beam_snapshot_test.py
+            --detscat $<TARGET_FILE:detscat_cli>
+            --out ${CMAKE_CURRENT_BINARY_DIR}/scenes/beam_snapshot
+        WORKING_DIRECTORY ${PROJECT_SOURCE_DIR})
+
     # Preview intensity.pgm: upright and not mirrored, like a real photo.
     add_test(NAME preview
         COMMAND ${Python3_EXECUTABLE} ${PROJECT_SOURCE_DIR}/scripts/preview_test.py
