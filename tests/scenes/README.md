@@ -18,7 +18,7 @@ M = 101, FFT grid N = 256, `write_fields = true`. Particles: `tests/data/test_sp
 (`scripts/position_test.py`).
 
 `sensor_preview`, `sensor_in_view` and `sensor_no_light` check the camera image (`image.npy`,
-`image.pgm`) of these scenes (`scripts/sensor_test.py`).
+`image.pgm`, `image_sqrt.pgm`) of these scenes (`scripts/sensor_test.py`).
 
 `no_light` is `three_depths` with zero pulse energy (only a `scene.cfg`). It has no references: the
 aperture field and the intensity must be exactly zero.

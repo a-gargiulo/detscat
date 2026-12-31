@@ -8,7 +8,7 @@ Runs the scene and checks that
   point is divided among the pixels by the area they share, times 1/2 c eps0 and the pulse length,
   and the image is turned by 180 degrees,
 - its sum is the energy of the light that falls on the sensor,
-- image.pgm shows image.npy (square root, brightest pixel 255),
+- image.pgm (linear) and image_sqrt.pgm (square root) show image.npy, brightest pixel 255,
 - the log warns if, and only if, the FFT points are larger than the pixels,
 - if the scene has one particle, the brightest pixel is where a real photo would show it. This
   does not use intensity.npy, so it also checks which way the image is turned.
@@ -87,13 +87,13 @@ def main() -> int:
     check(abs(image.sum() - on_sensor) <= TOL * on_sensor,
           f"energy: {image.sum():.6e} J, on the sensor {on_sensor:.6e} J")
 
-    gray = np.zeros(image.shape, np.uint8)
-    if image.max() > 0:
-        gray = (255.0 * np.sqrt(image / image.max())).astype(np.uint8)
-    try:
-        check(np.array_equal(read_pgm(args.out / "image.pgm"), gray), "image.pgm shows image.npy")
-    except ValueError as e:
-        check(False, e)
+    share = image / image.max() if image.max() > 0 else image
+    for name, values in (("image.pgm", share), ("image_sqrt.pgm", np.sqrt(share))):
+        gray = (255.0 * values).astype(np.uint8)
+        try:
+            check(np.array_equal(read_pgm(args.out / name), gray), f"{name} shows image.npy")
+        except ValueError as e:
+            check(False, e)
 
     p_x, p_y = size_x / n_u, size_y / n_v
     coarse = max(d / p_x, d / p_y)

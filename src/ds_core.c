@@ -816,11 +816,17 @@ static void ds_fftshift2D(fftw_complex* data, int N_x, int N_y) {
     free(tmp);
 }
 
-/* Write values (N_x per row, N_y rows) as an 8-bit PGM. The brightest value becomes 255, and the
- * square root of the rest is shown for better dynamic range, so brightness cannot be compared
- * between files. rotate turns the picture by 180 degrees: the light on the sensor is upside down,
- * and turned it looks like a real photo, seen from behind the camera. */
-static bool save_pgm(const char *filename, const double *values, int N_x, int N_y, bool rotate) {
+/* Gray values of a PGM file */
+typedef enum {
+    DS_PGM_LINEAR,  // proportional to the light, like the raw image of a scientific camera
+    DS_PGM_SQRT     // square root: brightens faint light (rings, blurred particles)
+} DsPgmScale;
+
+/* Write values (N_x per row, N_y rows) as an 8-bit PGM. The brightest value becomes 255, so
+ * brightness cannot be compared between files. rotate turns the picture by 180 degrees: the light on
+ * the sensor is upside down, and turned it looks like a real photo, seen from behind the camera. */
+static bool save_pgm(const char *filename, const double *values, int N_x, int N_y, bool rotate,
+                     DsPgmScale scale) {
     // Find maximum for normalization
     double max = 0.0;
     for (int i = 0; i < N_x * N_y; ++i)
@@ -837,7 +843,10 @@ static bool save_pgm(const char *filename, const double *values, int N_x, int N_
         for (int i = 0; i < N_x; ++i) {
             int idx = rotate ? (N_y - 1 - j) * N_x + (N_x - 1 - i) : j * N_x + i;
             uint8_t val = 0;  // black if there is no light at all
-            if (max > 0.0) val = (uint8_t)(255.0 * sqrt(values[idx] / max));
+            if (max > 0.0) {
+                const double share = values[idx] / max;
+                val = (uint8_t)(255.0 * (scale == DS_PGM_SQRT ? sqrt(share) : share));
+            }
             fwrite(&val, 1, 1, f);
         }
     }
@@ -850,11 +859,11 @@ static bool save_pgm(const char *filename, const double *values, int N_x, int N_
 
 /* Write values as the preview <output folder>/<name>, see save_pgm. Sets err if it fails. */
 static bool ds_write_preview(const DsContext *detscat, const char *name, const double *values,
-                             int N_x, int N_y, bool rotate, DsError *err) {
+                             int N_x, int N_y, bool rotate, DsPgmScale scale, DsError *err) {
     DsStr path;
     if (!ds_output_path(&path, detscat, name, err)) return false;
 
-    bool ok = save_pgm(path.data, values, N_x, N_y, rotate);
+    bool ok = save_pgm(path.data, values, N_x, N_y, rotate, scale);
     if (!ok) DS_SET_ERROR(err, DS_ERR_IO, "Could not write '%s'", path.data);
 
     ds_str_free(&path);
@@ -1634,10 +1643,13 @@ bool ds_simulation_run(DsContext *detscat, DsError *err) {
         }
     }
 
-    // Previews, both upright; stop at the first one that cannot be written
-    if (!ds_write_preview(detscat, "intensity.pgm", intensity, N_x, N_y, true, err) ||
-        !ds_write_preview(detscat, "image.pgm", image, detscat->cam.image.width,
-                          detscat->cam.image.height, false, err)) {
+    // Previews, all upright; stop at the first one that cannot be written
+    const int width = detscat->cam.image.width;
+    const int height = detscat->cam.image.height;
+    if (!ds_write_preview(detscat, "intensity.pgm", intensity, N_x, N_y, true, DS_PGM_SQRT, err) ||
+        !ds_write_preview(detscat, "image.pgm", image, width, height, false, DS_PGM_LINEAR, err) ||
+        !ds_write_preview(detscat, "image_sqrt.pgm", image, width, height, false, DS_PGM_SQRT,
+                          err)) {
         exit_code = false;
         goto cleanup;
     }

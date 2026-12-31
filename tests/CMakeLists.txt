@@ -355,7 +355,8 @@ if(Python3_Interpreter_FOUND AND NOT DS_NUMPY_MISSING)
             --left-out 1 2 3 4 5 6
         WORKING_DIRECTORY ${PROJECT_SOURCE_DIR})
 
-    # Camera image: energy on every sensor pixel, total energy, orientation, image.pgm.
+    # Camera image: energy on every sensor pixel, total energy, orientation, image.pgm and
+    # image_sqrt.pgm.
     # preview: pixels larger than the FFT points, sensor larger than the FFT image. in_view: the
     # other way round for both. no_light: all black.
     foreach(scene preview in_view no_light)
