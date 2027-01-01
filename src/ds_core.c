@@ -733,11 +733,11 @@ void ds_print_cfg(const DsContext *detscat) {
     printf("        %-25s: %10.6f\n", "wavelength_nm",
            detscat->cfg.wavelength_nm);
     printf("        %-25s: %10.6f\n", "pulse_energy_mj",
-           detscat->cfg.pulse_energy_mj);
+           detscat->cfg.pulse_energy_J / DS_CONST_MJ2J);
     printf("        %-25s: %10.6f\n", "pulse_width_ns",
-           detscat->cfg.pulse_width_ns);
+           detscat->cfg.pulse_width_s / DS_CONST_NS2S);
     printf("        %-25s: %10.6f\n", "beam_diameter_mm",
-           detscat->cfg.beam_diameter_mm);
+           detscat->cfg.beam_diameter_m / DS_CONST_MM2M);
 
     // DsVec3
     printf("        %-25s: ", "polarization_vector");
@@ -758,13 +758,13 @@ void ds_print_cfg(const DsContext *detscat) {
 
     // More doubles
     printf("        %-25s: %10.6f\n", "focal_length_mm",
-           detscat->cfg.focal_length_mm);
+           detscat->cfg.focal_length_m / DS_CONST_MM2M);
     printf("        %-25s: %10.6f\n", "focus_distance_m",
            detscat->cfg.focus_distance_m);
     printf("        %-25s: %10.6f\n", "sensor_width_mm",
-           detscat->cfg.sensor_width_mm);
+           detscat->cfg.sensor_width_m / DS_CONST_MM2M);
     printf("        %-25s: %10.6f\n", "sensor_height_mm",
-           detscat->cfg.sensor_height_mm);
+           detscat->cfg.sensor_height_m / DS_CONST_MM2M);
 
     // Integers
     printf("        %-25s: %6d\n", "camera_resolution_x_px",
@@ -957,9 +957,9 @@ static bool ds_aperture_field(double complex *E_a, const double *XI, const doubl
 
     // Incident wave
     const double E0 = ds_model_calculate_field_strength(
-        detscat->cfg.beam_diameter_mm,
-        detscat->cfg.pulse_energy_mj,
-        detscat->cfg.pulse_width_ns);
+        detscat->cfg.beam_diameter_m,
+        detscat->cfg.pulse_energy_J,
+        detscat->cfg.pulse_width_s);
 
     const double k = 2.0 * DS_PI / lam;
 
@@ -1072,8 +1072,8 @@ static bool ds_mark_particles_in_view(double z, DsContext *detscat, DsError *err
     const double D_a = detscat->cam.intrinsics.f / detscat->cam.f_number;
     const double R = D_a / 2.0;
     const double s = detscat->cfg.focus_distance_m;
-    const double W = detscat->cfg.sensor_width_mm * DS_CONST_MM2M;
-    const double H = detscat->cfg.sensor_height_mm * DS_CONST_MM2M;
+    const double W = detscat->cfg.sensor_width_m;
+    const double H = detscat->cfg.sensor_height_m;
 
     const double margin = DS_AIRY_MARGIN * lam * z / D_a;  // diffraction, in m on the sensor
 
@@ -1321,7 +1321,7 @@ static void ds_sensor_image(double *image, const double *intensity, const DsGrid
     /* |E|^2 (V^2/m^2) to energy per area (J/m^2): 1/2 c eps0 |E|^2 is the power per area, times the
      * pulse length. Reverses ds_model_calculate_field_strength, so the pulse length cancels out. */
     const double to_J_per_m2 = 0.5 * DS_CONST_C_M_S * DS_CONST_EPS0_F_M *
-                               detscat->cfg.pulse_width_ns * DS_CONST_NS2S;
+                               detscat->cfg.pulse_width_s;
 
     for (size_t j = 0; j < grid->N_y; ++j) {
         /* Edges of the FFT point in y (m), and the first and last pixel row it touches */
@@ -1545,7 +1545,7 @@ bool ds_simulation_run(DsContext *detscat, DsError *err) {
         DS_SET_ERROR(err, DS_ERR_INVALID_ARG,
                           "focus_distance_m (%g m) must be finite and larger than "
                           "focal_length_mm (%g mm), which must be positive",
-                          detscat->cfg.focus_distance_m, detscat->cfg.focal_length_mm);
+                          detscat->cfg.focus_distance_m, detscat->cfg.focal_length_m / DS_CONST_MM2M);
         return false;
     }
 

@@ -167,6 +167,16 @@ static bool ds_parser_parse_double_cfg(const char *value, double *out,
     return true;
 }
 
+static bool ds_parser_parse_scaled_double_cfg(const char *value, double *out,
+                                              double scale, DsParser *parser,
+                                              const char *key) {
+    assert(parser && out);
+    if (!ds_parser_parse_double_cfg(value, out, parser, key)) return false;
+    *out *= scale;
+    return true;
+}
+
+
 static bool ds_parser_parse_int_cfg(const char *value, int *out,
                                          DsParser *parser,
                                          const char *key) {
@@ -313,14 +323,14 @@ static bool ds_parser_handle_key_cfg(const char *key, const char *value,
         return ds_parser_parse_double_cfg(value, &cfg->wavelength_nm,
                                                parser, key);
     } else if (strcmp(key, "pulse_energy_mj") == 0) {
-        return ds_parser_parse_double_cfg(value, &cfg->pulse_energy_mj,
-                                               parser, key);
+        return ds_parser_parse_scaled_double_cfg(value, &cfg->pulse_energy_J,
+                                                 DS_CONST_MJ2J, parser, key);
     } else if (strcmp(key, "pulse_width_ns") == 0) {
-        return ds_parser_parse_double_cfg(value, &cfg->pulse_width_ns,
-                                               parser, key);
+        return ds_parser_parse_scaled_double_cfg(value, &cfg->pulse_width_s,
+                                                 DS_CONST_NS2S, parser, key);
     } else if (strcmp(key, "beam_diameter_mm") == 0) {
-        return ds_parser_parse_double_cfg(value, &cfg->beam_diameter_mm,
-                                               parser, key);
+        return ds_parser_parse_scaled_double_cfg(value, &cfg->beam_diameter_m,
+                                                 DS_CONST_MM2M, parser, key);
     } else if (strcmp(key, "particles_definition_file") == 0) {
         return ds_parser_parse_str_cfg(value, &cfg->particles_file_path,
                                             parser, key, DS_CFG_PATH_MAX);
@@ -333,14 +343,14 @@ static bool ds_parser_handle_key_cfg(const char *key, const char *value,
     } else if (strcmp(key, "camera_up") == 0) {
         return ds_parser_parse_vec3_cfg(value, &cfg->camera_up, parser, key);
     } else if (strcmp(key, "sensor_width_mm") == 0) {
-        return ds_parser_parse_double_cfg(value, &cfg->sensor_width_mm,
-                                               parser, key);
+        return ds_parser_parse_scaled_double_cfg(value, &cfg->sensor_width_m,
+                                                 DS_CONST_MM2M, parser, key);
     } else if (strcmp(key, "sensor_height_mm") == 0) {
-        return ds_parser_parse_double_cfg(value, &cfg->sensor_height_mm,
-                                               parser, key);
+        return ds_parser_parse_scaled_double_cfg(value, &cfg->sensor_height_m,
+                                                 DS_CONST_MM2M, parser, key);
     } else if (strcmp(key, "focal_length_mm") == 0) {
-        return ds_parser_parse_double_cfg(value, &cfg->focal_length_mm,
-                                               parser, key);
+        return ds_parser_parse_scaled_double_cfg(value, &cfg->focal_length_m,
+                                                 DS_CONST_MM2M, parser, key);
     } else if (strcmp(key, "focus_distance_m") == 0) {
         return ds_parser_parse_double_cfg(value, &cfg->focus_distance_m,
                                                parser, key);
